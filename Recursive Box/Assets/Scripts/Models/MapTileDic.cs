@@ -10,9 +10,11 @@ public enum TileType
     Empty,        // '.' 空气
     Wall,         // '#' 墙面
     Box,          // 'B' 普通箱子
+    ContainerBox, // '0~9'容器箱子
     Player,       // 'P' 玩家
-    NeedBox,    // '0' 需要箱子
-    NeedPlayer  // '1' 需要玩家
+    NeedBox,    // 'N' 需要箱子
+    NeedPlayer,  // 'U' 需要玩家
+    Error        //错误情况
 }
 
 /// <summary>
@@ -28,9 +30,12 @@ public static class MapTileDic
             case '#': return TileType.Wall;
             case 'B': return TileType.Box;
             case 'P': return TileType.Player;
-            case '0': return TileType.NeedBox;
-            case '1': return TileType.NeedPlayer;
-            default: return TileType.Empty;
+            case 'N': return TileType.NeedBox;
+            case 'U': return TileType.NeedPlayer;
+            case '.': return TileType.Empty;
+            default:
+                if ('1' <= c && c <= '9') return TileType.ContainerBox;
+                return TileType.Error;
         }
     }
 }

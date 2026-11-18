@@ -1,53 +1,89 @@
-using UnityEngine;
 using System.Collections.Generic;
+using UnityEngine;
 
 public class MoveCommand : ICommand
 {
-    // 记录玩家移动前后的位置
-    private Vector2Int playerBeforePos;
-    private Vector2Int playerAfterPos;
+    //玩家移动的前后位置
+    private string playerFromSpace;
+    private Vector2Int playerFromPos;
 
-    // 核心：用字典记录【所有】发生位移的箱子
-    // Key = 箱子在 List 中的索引，Value = 箱子当时的位置
-    private Dictionary<int, Vector2Int> boxBeforePositions = new Dictionary<int, Vector2Int>();
-    private Dictionary<int, Vector2Int> boxAfterPositions = new Dictionary<int, Vector2Int>();
+    private string playerToSpace;
+    private Vector2Int playerToPos;
 
-    // 构造函数：直接接收玩家移动前后的坐标
-    public MoveCommand(Vector2Int playerBefore, Vector2Int playerAfter)
+    // 箱子移动的前后位置（跨空间版本）
+    private List<BoxMoveRecord> boxMoves = new List<BoxMoveRecord>();
+
+    // 传入玩家移动前的状态
+    public MoveCommand(string pFromSpace, Vector2Int pFromPos, string pToSpace, Vector2Int pToPos)
     {
-        playerBeforePos = playerBefore;
-        playerAfterPos = playerAfter;
+        playerFromSpace = pFromSpace;
+        playerFromPos = pFromPos;
+        playerToSpace = pToSpace;
+        playerToPos = pToPos;
     }
 
-    /// <summary>
-    /// 提供给外部的方法：把推动的箱子加进记录里
-    /// </summary>
-    public void AddBoxMovement(int boxIndex, Vector2Int beforePos, Vector2Int afterPos)
+    //添加被推动的箱子记录
+    public void AddBoxMovement(string fromSpaceId, Vector2Int fromPos, string toSpaceId, Vector2Int toPos)
     {
-        boxBeforePositions[boxIndex] = beforePos;
-        boxAfterPositions[boxIndex] = afterPos;
+        boxMoves.Add(new BoxMoveRecord(fromSpaceId, fromPos, toSpaceId, toPos));
     }
 
     public void Execute(GameState state)
     {
-        // 应用玩家位置
-        state.playerPos = playerAfterPos;
-
-        // 应用所有箱子的位置
-        foreach (var kvp in boxAfterPositions)
+        //玩家移动
+        if (playerFromSpace != playerToSpace)
         {
-            state.boxPositions[kvp.Key] = kvp.Value;
+            //gamestate内置安全切换地图的方法（我感觉意义不大）
+            state.SwitchSpace(playerToSpace);
+        }
+        state.CurrentSpace.playerPos = playerToPos;
+
+        //箱子移动
+        foreach (var box in boxMoves)
+        {
+            // 从源空间移除箱子
+            Space fromSpace = state.spaces[box.FromSpaceId];//找到原地图
+            fromSpace.boxPositions.Remove(box.FromPos); //普通箱子的方式
+            // 加入到目标空间
+            Space toSpace = state.spaces[box.ToSpaceId];
+            toSpace.boxPositions.Add(box.ToPos);
         }
     }
 
     public void Undo(GameState state)
     {
-        // 还原玩家位置
-        state.playerPos = playerBeforePos;
-        // 还原所有箱子的位置
-        foreach (var kvp in boxBeforePositions)
+        //撤销箱子移动
+        for (int i = boxMoves.Count - 1; i >= 0; i--)
         {
-            state.boxPositions[kvp.Key] = kvp.Value;
+            var box = boxMoves[i];
+            // 从目标空间移除
+            Space toSpace = state.spaces[box.ToSpaceId];
+            toSpace.boxPositions.Remove(box.ToPos);
+            // 放回源空间
+            Space fromSpace = state.spaces[box.FromSpaceId];
+            fromSpace.boxPositions.Add(box.FromPos);
+        }
+        //撤销玩家移动
+        if (playerFromSpace != playerToSpace)
+        {
+            state.SwitchSpace(playerFromSpace);
+        }
+        state.CurrentSpace.playerPos = playerFromPos;
+    }
+
+    //记录箱子的单次移动
+    private class BoxMoveRecord
+    {
+        public string FromSpaceId;
+        public Vector2Int FromPos;
+        public string ToSpaceId;
+        public Vector2Int ToPos;
+        public BoxMoveRecord(string fromSpace, Vector2Int fromPos, string toSpace, Vector2Int toPos)
+        {
+            FromSpaceId = fromSpace;
+            FromPos = fromPos;
+            ToSpaceId = toSpace;
+            ToPos = toPos;
         }
     }
 }

@@ -41,11 +41,11 @@ public class GameView : MonoBehaviour
     {
         cachedState = gameState;
         //gameState.oneMap
-        for(int row = 0;row  < cachedState.oneMap.Length;row++)
+        for(int row = 0;row  < cachedState.CurrentSpace.oneMap.Length;row++)
         {
-            for(int col = 0; col < cachedState.oneMap[row].Length;col++)
+            for(int col = 0; col < cachedState.CurrentSpace.oneMap[row].Length;col++)
             {
-                TileType c = MapTileDic.GetTileType(cachedState.oneMap[row][col]);
+                TileType c = MapTileDic.GetTileType(cachedState.CurrentSpace.oneMap[row][col]);
                 Vector3 pos = LogicToWorld(new Vector2Int(row, col));
                 switch (c)
                 {
@@ -64,12 +64,12 @@ public class GameView : MonoBehaviour
                 }
             }
         }
-        Vector3 pos1 = LogicToWorld(gameState.playerPos);
+        Vector3 pos1 = LogicToWorld(gameState.CurrentSpace.playerPos);
         playerObj = Instantiate(player, pos1, Quaternion.identity,dynamicRoot);
         puBoxObjs.Clear();//防止重复调用（后期也可能有用）
-        for(int i=0;i<gameState.boxPositions.Count;i++)
+        for(int i=0;i<gameState.CurrentSpace.boxPositions.Count;i++)
         {
-            pos1 = LogicToWorld(gameState.boxPositions[i]);
+            pos1 = LogicToWorld(gameState.CurrentSpace.boxPositions[i]);
             puBoxObjs.Add(Instantiate(puBox, pos1, Quaternion.identity,dynamicRoot));
         }
     }
@@ -81,8 +81,8 @@ public class GameView : MonoBehaviour
     private Vector3 LogicToWorld(Vector2Int logicPos)
     {
         // 计算中心点（使用 float 避免整数除法丢失精度，虽然奇数是整除的，但好习惯）
-        float centerX = (cachedState.width - 1) / 2.0f;
-        float centerY = (cachedState.height - 1) / 2.0f;
+        float centerX = (cachedState.CurrentSpace.width - 1) / 2.0f;
+        float centerY = (cachedState.CurrentSpace.height - 1) / 2.0f;
         // Y 是列，向右递增。减去中心点，向左变负数，向右变正数。
         float worldX = logicPos.y - centerX;
         // X 是行，向下递增。中心行减去当前行，保证第 0 行在最上方（正数）。
@@ -101,16 +101,16 @@ public class GameView : MonoBehaviour
         // 1. 更新玩家位置
         if (playerObj != null)
         {
-            playerObj.GetComponent<MoveBox>().MoveTo(LogicToWorld(cachedState.playerPos));
+            playerObj.GetComponent<MoveBox>().MoveTo(LogicToWorld(cachedState.CurrentSpace.playerPos));
         }
 
         // 2. 更新所有箱子位置
-        for (int i = 0; i < cachedState.boxPositions.Count; i++)
+        for (int i = 0; i < cachedState.CurrentSpace.boxPositions.Count; i++)
         {
             // 防止越界报错（理论上数据层和渲染层箱子数量一致）
             if (i < puBoxObjs.Count)
             {
-                puBoxObjs[i].GetComponent<MoveBox>().MoveTo(LogicToWorld(cachedState.boxPositions[i]));
+                puBoxObjs[i].GetComponent<MoveBox>().MoveTo(LogicToWorld(cachedState.CurrentSpace.boxPositions[i]));
             }
         }
     }
