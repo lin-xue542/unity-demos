@@ -43,12 +43,32 @@ public class Space
     }
     #endregion
 
-    //提供读取地图的方法
+    /// <summary>
+    /// 判断/获取某条边的"门口格"：返回对应方向是否存在入口，以及对应的Vector2Int坐标
+    /// dir 取值：(-1,0)上 (1,0)下 (0,-1)左 (0,1)右
+    /// </summary>
+    public bool TryGetFaceDoor(Vector2Int dir, out Vector2Int doorPos)
+    {
+        int cx = height / 2;
+        int cy = width / 2;
+        if (dir == new Vector2Int(-1, 0)) doorPos = new Vector2Int(0, cy);//上边缘
+        else if (dir == new Vector2Int(1, 0)) doorPos = new Vector2Int(height - 1, cy);//下边缘
+        else if (dir == new Vector2Int(0, -1)) doorPos = new Vector2Int(cx, 0);//左边缘
+        else if (dir == new Vector2Int(0, 1)) doorPos = new Vector2Int(cx, width - 1);//右边缘
+        else
+        {
+            doorPos = Vector2Int.zero;//非正常情况
+            return false;
+        }
+        return MapTileDic.GetTileType(oneMap[doorPos.x][doorPos.y]) != TileType.Wall;
+    }
+
+    //拷贝地图的方法
     public Space(string id, string[] mapData)
     {
         spaceId = id;
         oneMap = (string[])mapData.Clone();//拷贝地图数据，方便修改
-                                           //获取宽高
+        //获取宽高
         height = oneMap.Length;
         width = oneMap[0].Length;
         //解析字符串，填入数据
@@ -103,38 +123,5 @@ public class ContainerBox
     }
 }
 
-/*
-public bool CanPush(Vector2Int dir)
-{
-//地图行列必须是奇数
-int centerX = height / 2;
-int centerY = width / 2;
-Vector2Int startPos = new Vector2Int(0,0);
-if (dir == new Vector2Int(0, -1)) startPos = new Vector2Int(centerX, width - 1);//左方向进入
-else if (dir == new Vector2Int(1, 0)) startPos = new Vector2Int(height - 1, centerY);//下方向进入
-else if (dir == new Vector2Int(0, 1)) startPos = new Vector2Int(centerX, 0);//右方向进入
-else if (dir == new Vector2Int(-1, 0)) startPos = new Vector2Int(0, centerY);//上方向进入
-else
-{
-    Debug.Log("推箱子方向error");
-    return false;
-}
-//如果是墙
-if (MapTileDic.GetTileType(oneMap[startPos.x][startPos.y]) == TileType.Wall) return false;
-//收集对应方向上的箱子(操作有些多余？）：这里情况也较为复杂，需要提前留出空位，让新箱子进入地图
-List<int> boxesToPush = new List<int>();
-Vector2Int checkPos = startPos;
-while (boxPositions.Contains(checkPos))
-{
-    int boxIndex = boxPositions.IndexOf(checkPos);
-    boxesToPush.Add(boxIndex);//存的是对应箱子的下标
-    checkPos += dir;
-}
-//如果箱子前面是墙
-if (MapTileDic.GetTileType(oneMap[startPos.x][startPos.y]) == TileType.Wall) return false;//这里其实存在特殊情况需要复杂判断（递归实现连续间隔两个空间的箱子运动），先保留
-//可以推
-return true;
-}
-*/
 
 
