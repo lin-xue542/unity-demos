@@ -6,15 +6,9 @@ public class GameState
     
     //地图字典(存储单个关卡的所有地图）
     public Dictionary<string, Space> spaces = new Dictionary<string, Space>();
-    
     //玩家当前所在地图
     private string currentSpaceId;
-
-    #region 权限控制
-    //对外暴露属性：访问当前地图和地图ID
     public Space CurrentSpace => spaces[currentSpaceId];
-    public string CurrentSpaceId => currentSpaceId;
-    #endregion
 
     /* 地图规定
     //始终有一个主地图叫 "MainWorld"
@@ -30,6 +24,8 @@ public class GameState
     /// </summary>
     public GameState()
     {
+        /*
+        #region  容器箱子的关卡
         //图一：初始大地图
         string[] mainMap = {
             "#######",
@@ -109,14 +105,35 @@ public class GameState
         innerSpace = new Space("5", map5);
         innerSpace.parentSpaceId = "4";
         spaces.Add("5", innerSpace);
-    }
+        
+        #endregion
+        */
+        
+        //递归箱子的关卡
+        string[] mainMap = {
+            "#########",
+            "#..B...D#",
+            "#.......#",
+            "#.P..##.#",
+            ".....#..#",
+            "##.###..#",
+            "##.#U#..#",
+            "##...N###",
+            "####.####"
+        };
+        Space innerSpace = new Space("MainWorld", mainMap);
+        spaces.Add("MainWorld", innerSpace);
+        currentSpaceId = "MainWorld";
+        innerSpace.parentSpaceId = "NULL";//主地图没有父地图
+        
+        }
 
     /// <summary>
     /// 对外提供安全切换空间的方法
     /// </summary>
     public void SwitchSpace(string targetSpaceId)
     {
-        // 安全检查：如果字典里有这个空间，才允许切换
+        //安全检查：如果字典里有这个空间，才允许切换
         if (spaces.ContainsKey(targetSpaceId))
         {
             currentSpaceId = targetSpaceId;

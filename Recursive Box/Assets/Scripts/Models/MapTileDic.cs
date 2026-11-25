@@ -11,6 +11,7 @@ public enum TileType
     Wall,         // '#' 墙面
     Box,          // 'B' 普通箱子
     ContainerBox, // '1~9'容器箱子（红，橙，黄，绿，青，蓝，紫，黑，白）
+    RecursionBox, // 'D'递归箱子
     Player,       // 'P' 玩家
     NeedBox,    // 'N' 需要箱子
     NeedPlayer,  // 'U' 需要玩家
@@ -33,6 +34,7 @@ public static class MapTileDic
             case 'N': return TileType.NeedBox;
             case 'U': return TileType.NeedPlayer;
             case '.': return TileType.Empty;
+            case 'D': return TileType.RecursionBox;
             default:
                 if ('1' <= c && c <= '9') return TileType.ContainerBox;
                 return TileType.Error;

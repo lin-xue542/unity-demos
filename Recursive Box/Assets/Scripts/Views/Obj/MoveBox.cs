@@ -1,10 +1,16 @@
 using UnityEngine;
 
+/// <summary>
+/// 逐格匀速滑动组件：挂在场景树里一切"会动的东西"上——每个 Space 根（容器/递归箱被推时整棵子树跟着滑）、
+/// 每只箱子实体、每个迷你玩家。普通同图移动用默认 0.15 秒；跨空间步/传送步由上层传 0.5 秒统一时长
+/// （否则同图的玩家 0.15 秒走完，会追上还在半路的幽灵箱/传送替身造成穿模）。
+/// 本组件只认局部坐标（跟着所在空间根缩放）；世界坐标系的动画（玩家实体/幽灵箱/替身）不挂它。
+/// </summary>
 public class MoveBox : MonoBehaviour
 {
-    private Vector3 startPosition;
-    private Vector3 targetPosition;
-    private float moveTimer;
+    private Vector3 startPosition;//本次滑动的起点（局部坐标）
+    private Vector3 targetPosition;//本次滑动的终点（局部坐标）
+    private float moveTimer;//已经滑了多久
     public float moveDuration = 0.15f;//每次移动的默认用时（秒）：不管嵌套层级怎么缩放，移动节奏都一致
     private float activeDuration;//本次移动实际用的时长（MoveTo 指定或默认 moveDuration）
     // 标记自己是不是正在滑动中

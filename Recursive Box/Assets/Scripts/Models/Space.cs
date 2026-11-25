@@ -17,8 +17,12 @@ public class Space
 
     #region  箱子数据（动态）
     public Vector2Int playerPos;//玩家位置
-    public List<ContainerBox> containerBoxList = new List<ContainerBox>();//复杂箱子的地图ID+位置
-    public List<Vector2Int> boxPositions = new List<Vector2Int>();//普通箱子位置
+    public List<ContainerBox> containerBoxList = new List<ContainerBox>();//容器箱子
+    public List<Vector2Int> boxPositions = new List<Vector2Int>();//普通箱子
+    //递归箱子的限制：
+    //1.递归箱子只有一个
+    //2.有递归箱子的关卡只有一张地图：主地图(当然也就没有容器箱子）
+    public Vector2Int? recursionBox;//递归箱子的位置（null=本关没有递归箱：改成可空，"== null"的判断才有"没有"的含义）
     #endregion
 
     #region 父地图
@@ -89,8 +93,12 @@ public class Space
                         boxPositions.Add(pos);   // 箱子出生点
                         rowChars[y] = '.';
                         break;
-                    case TileType.ContainerBox:
+                    case TileType.ContainerBox:  //容器箱子
                         containerBoxList.Add(new ContainerBox(pos, rowChars[y].ToString()));
+                        rowChars[y] = '.';
+                        break;
+                    case TileType.RecursionBox: //递归箱子
+                        recursionBox = pos;
                         rowChars[y] = '.';
                         break;
                     default:
@@ -107,9 +115,8 @@ public class Space
 /// </summary>
 public class ContainerBox
 {
-    public string containerId;    // 地图ID
+    public string containerId;    // 箱子对应的地图ID
     public Vector2Int position;   // 当前所在位置坐标
-    //父地图本身暂时不用存，在哪个List就说明在哪个父地图
 
     /// <summary>
     /// 初始化
@@ -122,6 +129,5 @@ public class ContainerBox
         position = pos;
     }
 }
-
 
 
