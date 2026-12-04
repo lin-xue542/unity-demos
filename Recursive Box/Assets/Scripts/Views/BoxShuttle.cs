@@ -53,6 +53,7 @@ public class BoxShuttle
             realBox = destObj;
         }
         GameObject ghostObj = UnityEngine.Object.Instantiate(puBoxPrefab, parent);
+        SceneTree.ApplySorting(ghostObj, SceneTree.DynamicLayerName, SceneTree.GhostOrder);//幽灵：动态层高位，飞行演出盖住一切实体
         Ghost ghost = new Ghost();
         ghost.obj = ghostObj;
         ghost.fromSpace = cm.FromSpaceId;

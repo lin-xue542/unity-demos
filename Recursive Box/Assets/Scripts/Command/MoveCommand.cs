@@ -77,6 +77,19 @@ public class MoveCommand : ICommand
         }
     }
 
+    //本步是否有实体跨越空间：玩家/箱子/容器/递归箱的任意一条记录 From≠To，或标记了递归传送。
+    //供音效（跨空间音 vs 普通移动音）使用的统一判定——玩家进出容器、箱子推入/推出容器、
+    //递归传送（落点同空间但跨越世界，靠 IsRecursionTeleport 标记）都算"跨越空间"
+    public bool HasCrossSpaceMove()
+    {
+        if (IsRecursionTeleport) return true;
+        if (playerMove.FromSpaceId != playerMove.ToSpaceId) return true;
+        foreach (MoveInfo box in boxMoves) if (box.FromSpaceId != box.ToSpaceId) return true;
+        foreach (MoveInfo container in containerMoves) if (container.FromSpaceId != container.ToSpaceId) return true;
+        foreach (MoveInfo recursion in recursionMoves) if (recursion.FromSpaceId != recursion.ToSpaceId) return true;
+        return false;
+    }
+
     //得到所有跨箱子移动信息(方便外部播放动画)
     public List<MoveInfo> GetCrossSpaceBoxMoves()
     {
@@ -103,14 +116,42 @@ public class MoveCommand : ICommand
         state.CurrentSpace.playerPos = playerMove.ToPos;
 
         //箱子移动
-        foreach (var box in boxMoves)
+        //原位替换而不是 Remove+Add：必须保持 boxPositions 的列表顺序稳定——
+        //渲染端（SceneTree.SyncSpace）按 boxObjs[i] 与 boxPositions[i] 的下标对应来滑动，
+        //Remove+Add 会把被推过的箱子挪到列表尾部，多箱连推时下标错位，
+        //表现为"1号箱滑向2号箱的终点、3号箱滑向1号箱的终点"这种循环错位渲染。
+        //分两步执行，不依赖登记顺序（连推链上 A 的终点=B 的起点，单遍边找边换会有歧义）：
+        //①同空间：先在"没动过的列表"上解析每条记录的原下标（此时各起点唯一），再统一原位替换；
+        //②跨空间：逐条即时 RemoveAt+Add（两端数量变化会触发整列表重摆+幽灵箱动画，不依赖下标）
+        int[] fromIdx = new int[boxMoves.Count];
+        for (int i = 0; i < boxMoves.Count; i++)
         {
-            // 从源空间移除箱子
-            Space fromSpace = state.spaces[box.FromSpaceId];//找到原地图
-            fromSpace.boxPositions.Remove(box.FromPos); //普通箱子的方式
-            // 加入到目标空间
-            Space toSpace = state.spaces[box.ToSpaceId];
-            toSpace.boxPositions.Add(box.ToPos);
+            fromIdx[i] = state.spaces[boxMoves[i].FromSpaceId].boxPositions.IndexOf(boxMoves[i].FromPos);
+        }
+        for (int i = 0; i < boxMoves.Count; i++)
+        {
+            var box = boxMoves[i];
+            if (box.FromSpaceId != box.ToSpaceId) continue;
+            if (fromIdx[i] < 0)
+            {
+                Debug.LogError($"箱子移动登记失败：在 {box.FromSpaceId} 的 {box.FromPos} 找不到箱子");
+                continue;
+            }
+            state.spaces[box.FromSpaceId].boxPositions[fromIdx[i]] = box.ToPos;//原位替换，顺序不变
+        }
+        for (int i = 0; i < boxMoves.Count; i++)
+        {
+            var box = boxMoves[i];
+            if (box.FromSpaceId == box.ToSpaceId) continue;
+            var list = state.spaces[box.FromSpaceId].boxPositions;
+            int idx = list.IndexOf(box.FromPos);
+            if (idx < 0)
+            {
+                Debug.LogError($"箱子移动登记失败：在 {box.FromSpaceId} 的 {box.FromPos} 找不到箱子");
+                continue;
+            }
+            list.RemoveAt(idx);//跨空间：从源地图移出
+            state.spaces[box.ToSpaceId].boxPositions.Add(box.ToPos);//加入目标地图
         }
 
         //容器箱子移动
@@ -165,16 +206,35 @@ public class MoveCommand : ICommand
                 state.spaces[c.FromSpaceId].containerBoxList.Add(container);
             }
         }
-        //撤销箱子移动
-        for (int i = boxMoves.Count - 1; i >= 0; i--)
+        //撤销箱子移动（与 Execute 对称：也保持列表顺序稳定，不依赖登记顺序）
+        //撤销方向是"终点找回来"：①跨空间条目先即时移回（此时同空间条目还没恢复，无重名歧义）；
+        //②同空间条目再即时按终点定位、原位替换回起点（恢复的是各自后方格，互不重名）
+        for (int i = 0; i < boxMoves.Count; i++)
         {
             var box = boxMoves[i];
-            // 从目标空间移除
-            Space toSpace = state.spaces[box.ToSpaceId];
-            toSpace.boxPositions.Remove(box.ToPos);
-            // 放回源空间
-            Space fromSpace = state.spaces[box.FromSpaceId];
-            fromSpace.boxPositions.Add(box.FromPos);
+            if (box.FromSpaceId == box.ToSpaceId) continue;
+            var list = state.spaces[box.ToSpaceId].boxPositions;
+            int idx = list.IndexOf(box.ToPos);
+            if (idx < 0)
+            {
+                Debug.LogError($"箱子撤销失败：在 {box.ToSpaceId} 的 {box.ToPos} 找不到箱子");
+                continue;
+            }
+            list.RemoveAt(idx);//跨空间：从目标地图移出
+            state.spaces[box.FromSpaceId].boxPositions.Add(box.FromPos);//放回源地图
+        }
+        for (int i = 0; i < boxMoves.Count; i++)
+        {
+            var box = boxMoves[i];
+            if (box.FromSpaceId != box.ToSpaceId) continue;
+            var list = state.spaces[box.ToSpaceId].boxPositions;
+            int idx = list.IndexOf(box.ToPos);
+            if (idx < 0)
+            {
+                Debug.LogError($"箱子撤销失败：在 {box.ToSpaceId} 的 {box.ToPos} 找不到箱子");
+                continue;
+            }
+            list[idx] = box.FromPos;//同空间：原位替换回去
         }
         //撤销玩家移动
         if (playerMove.FromSpaceId != playerMove.ToSpaceId)

@@ -20,113 +20,78 @@ public class GameState
 
 
     /// <summary>
-    /// 地图数据初始化
+    /// 地图数据初始化：从关卡数据（LevelData）构建所有空间，父地图关系自动推导
     /// </summary>
-    public GameState()
+    public GameState(LevelData level)
     {
-        /*
-        #region  容器箱子的关卡
-        //图一：初始大地图
-        string[] mainMap = {
-            "#######",
-            "#U...##",
-            "#....##",
-            "#N.P.1#",
-            "#....##",
-            "#....##",
-            "#######"
-        };
-        Space innerSpace = new Space("MainWorld", mainMap);
-        spaces.Add("MainWorld",innerSpace );
+
+        //1. 主地图（固定 ID：MainWorld）
+        Space main = new Space("MainWorld", level.mainMap);
+        main.parentSpaceId = "NULL";//主地图没有父地图
+        spaces.Add("MainWorld", main);
         currentSpaceId = "MainWorld";
-        innerSpace.parentSpaceId = "NULL";//主地图没有父地图
 
-        //图二：箱子"1"的内部（西边开门，里面嵌着箱子"2"）
-        string[] map1 =
+        //2. 容器箱子的内部地图（key 就是空间 ID，和父图里写的数字一致）
+        foreach (KeyValuePair<string, string[]> kv in level.innerMaps)
         {
-            "....#",
-            "....#",
-            "....2",
-            "....#",
-            "....#"
-        };
-        innerSpace = new Space("1", map1);
-        innerSpace.parentSpaceId = "MainWorld";
-        spaces.Add("1", innerSpace);
-
-        //图三：箱子"2"的内部（北/西/南三边开门，里面嵌着箱子"3"）
-        string[] map2 =
-        {
-            ".....",
-            "...#.",
-            "...#3",
-            "...#.",
-            "....."
-        };
-        innerSpace = new Space("2", map2);
-        innerSpace.parentSpaceId = "1";
-        spaces.Add("2", innerSpace);
-
-        //图四：箱子"3"的内部（结构同图三，里面嵌着箱子"4"）
-        string[] map3 =
-        {
-            ".....",
-            "...#.",
-            "...#4",
-            "...#.",
-            "....."
-        };
-        innerSpace = new Space("3", map3);
-        innerSpace.parentSpaceId = "2";
-        spaces.Add("3", innerSpace);
-
-        //图五：箱子"4"的内部（西/东开门，里面嵌着箱子"5"）
-        string[] map4 =
-        {
-            "#####",
-            "#5...",
-            ".....",
-            "##...",
-            "#####"
-        };
-        innerSpace = new Space("4", map4);
-        innerSpace.parentSpaceId = "3";
-        spaces.Add("4", innerSpace);
-
-        //图六：箱子"5"的内部（东/南开门，里面有普通箱子 B）
-        string[] map5 =
-        {
-            "#####",
-            "#...#",
-            "#.B..",
-            "#...#",
-            "##.##"
-        };
-        innerSpace = new Space("5", map5);
-        innerSpace.parentSpaceId = "4";
-        spaces.Add("5", innerSpace);
-        
-        #endregion
-        */
-        
-        //递归箱子的关卡
-        string[] mainMap = {
-            "#########",
-            "#..B...D#",
-            "#.......#",
-            "#.P..##.#",
-            ".....#..#",
-            "##.###..#",
-            "##.#U#..#",
-            "##...N###",
-            "####.####"
-        };
-        Space innerSpace = new Space("MainWorld", mainMap);
-        spaces.Add("MainWorld", innerSpace);
-        currentSpaceId = "MainWorld";
-        innerSpace.parentSpaceId = "NULL";//主地图没有父地图
-        
+            if (kv.Value == null || kv.Value.Length == 0)
+            {
+                Debug.LogError("关卡数据错误：地图 " + kv.Key + " 内容为空");
+                continue;
+            }
+            if (kv.Key == "MainWorld" || spaces.ContainsKey(kv.Key))
+            {
+                Debug.LogError("关卡数据错误：地图 ID " + kv.Key + " 重复定义");
+                continue;
+            }
+            spaces.Add(kv.Key, new Space(kv.Key, kv.Value));
         }
+
+        //3. 自动推导父地图：哪张图里写了数字 k，图 k 的父就是哪张图
+        //（关卡数据里不用手写 parentSpaceId——数字本身就表达了"谁装着谁"）
+        //注意：必须扫关卡原始字符串——Space 构造时数字已被替换成 '.'，oneMap 里扫不到了
+        DeriveParents(level.mainMap, "MainWorld");
+        foreach (KeyValuePair<string, string[]> kv in level.innerMaps)
+        {
+            DeriveParents(kv.Value, kv.Key);
+        }
+        //内部地图没被任何数字引用 → 孤儿地图（不会被渲染），提示关卡数据可能写漏了
+        foreach (KeyValuePair<string, string[]> kv in level.innerMaps)
+        {
+            if (spaces[kv.Key].parentSpaceId == null)
+                Debug.LogWarning("关卡数据警告：地图 " + kv.Key + " 没有被任何数字引用，不会渲染");
+        }
+    }
+
+    //扫描一张地图的原始字符串：每个数字字符都指向一张内部地图，把那张图的父设为本图
+    private void DeriveParents(string[] mapRows, string ownerId)
+    {
+        for (int x = 0; x < mapRows.Length; x++)
+        {
+            for (int y = 0; y < mapRows[x].Length; y++)
+            {
+                char c = mapRows[x][y];
+                if (c < '1' || c > '9') continue;//不是容器编号
+                string target = c.ToString();
+                if (target == ownerId)
+                {
+                    Debug.LogError("关卡数据错误：地图 " + ownerId + " 引用了自己（数字 " + target + "）");
+                    continue;
+                }
+                if (!spaces.ContainsKey(target))
+                {
+                    Debug.LogError("关卡数据错误：地图 " + ownerId + " 引用了不存在的容器箱 " + target + "（innerMaps 里没有 key=\"" + target + "\"）");
+                    continue;
+                }
+                Space targetSpace = spaces[target];
+                if (targetSpace.parentSpaceId != null)
+                {
+                    Debug.LogWarning("关卡数据警告：容器箱 " + target + " 被多次引用（" + targetSpace.parentSpaceId + " 和 " + ownerId + "）——一个箱子只能出现在一张地图的一个格子");
+                }
+                targetSpace.parentSpaceId = ownerId;
+            }
+        }
+    }
 
     /// <summary>
     /// 对外提供安全切换空间的方法
@@ -145,44 +110,3 @@ public class GameState
     }
 }
 
-
-/*
-地图
-"#######"
-"#U...##"
-"#....##"
-"#N.P.1#"
-"#....##"
-"#....##"
-"#######"
-图一
-"....#"
-"....#"
-"....2"
-"....#"
-"....#"
-图二
-"....."
-"...#."
-"...#3"
-"...#."
-"....."
-图三
-"....."
-"...#."
-"...#4"
-"...#."
-"....."
-图四
-"#####"
-"#5..."
-"....."
-"##..."
-"#####"
-图五
-"#####"
-"#...#"
-"#.B.."
-"#...#"
-"##.##"
- */

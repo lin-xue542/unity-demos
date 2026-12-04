@@ -43,7 +43,8 @@ public class GameView : MonoBehaviour
         GameObject wallPrefab = Resources.Load<GameObject>("Prefabs/Wall");
         GameObject needBoxPrefab = Resources.Load<GameObject>("Prefabs/NeedBox");
         GameObject needPlayerPrefab = Resources.Load<GameObject>("Prefabs/NeedPlayer");
-        tree = new SceneTree(transform, puBoxPrefab, wallPrefab, needBoxPrefab, needPlayerPrefab, playerPrefab);
+        GameObject outlinePrefab = Resources.Load<GameObject>("Prefabs/outLine");//容器/递归箱压上 N 时的边框
+        tree = new SceneTree(transform, puBoxPrefab, wallPrefab, needBoxPrefab, needPlayerPrefab, playerPrefab, outlinePrefab);
         boxShuttle = new BoxShuttle(transform, puBoxPrefab, tree, ViewTweenDuration);
         playerVisual = new PlayerVisual(playerPrefab, tree, transform, ViewTweenDuration);
         hoverBlink = new HoverBlink(tree);
@@ -56,8 +57,24 @@ public class GameView : MonoBehaviour
     public void InitMap(GameState gameState)
     {
         cachedState = gameState;
+        //重开/切关时视图可能残留"上一步的演出"：全部停掉再整图重建（首次开局时这些本来就没在跑，同样安全）
+        StopAllCoroutines();//停镜头转场/假聚焦/传送动画
+        viewTween = null;
+        recursionFakeFocus = null;
+        teleportAnim = null;//协程字段要手动清零，否则 IsTransiting 会永远卡在 true
+        stepDuration = 0f;
+        boxShuttle.Clear();//幽灵箱引用的实体箱子马上要被销毁重建，先清空
+        teleportFx.Stop();//销毁飞行中的传送替身
         tree.BuildScene(gameState);//生成场景树(容器树/递归树)
-        playerVisual.EnsureCreated(gameState);//生成玩家
+        //环境粒子：按新关主地图尺寸把发射环贴到地图外圈（粒子只在地图矩形外出生，见 LevelParticlesFit）
+        GameObject lpGo = GameObject.Find("LevelParticles");
+        if (lpGo != null && gameState.spaces.ContainsKey("MainWorld"))
+        {
+            LevelParticlesFit particleFit = lpGo.GetComponent<LevelParticlesFit>();
+            if (particleFit != null) particleFit.SetBounds(gameState.spaces["MainWorld"].width, gameState.spaces["MainWorld"].height);
+        }
+        playerVisual.EnsureCreated(gameState);//生成玩家（实体只创建一次，之后重开关卡复用）
+        playerVisual.SnapTo(gameState);//玩家实体直接锚定新出生点（重开时它还停在上一关的位置，不锚定会从旧位置滑过来）
         lastPlayerSpaceId = gameState.CurrentSpace.spaceId;
         viewFocusId = gameState.CurrentSpace.spaceId;
         //如果是递归模式：镜头初始对着第3层地图（主地图 1 格=1 单位）

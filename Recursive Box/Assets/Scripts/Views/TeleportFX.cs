@@ -61,6 +61,7 @@ public class TeleportFX
             fromScale[k - 1] = tree.RecursionCellScale(fd);
             toScale[k - 1] = tree.RecursionCellScale(td);
             GameObject flyer = UnityEngine.Object.Instantiate(prefab, parent);
+            SceneTree.ApplySorting(flyer, SceneTree.DynamicLayerName, SceneTree.FlyerOrder);//替身：动态层最顶，飞行演出恒在一切之上
             flyer.transform.position = fromWorld[k - 1];
             flyer.transform.localScale = Vector3.one * fromScale[k - 1];
             flyers.Add(flyer);
