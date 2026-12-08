@@ -1,141 +1,181 @@
-ï»¿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class GameController : MonoBehaviour
 {
-    #region å­—æ®µä¸åˆå§‹åŒ–
-    private GameState state;//æ•°æ®
-    private GameView view;//æ¸¸æˆæ¸²æŸ“è„šæœ¬
-    private MoveEngine engine;//ç§»åŠ¨æ¨å¯¼å¼•æ“ï¼šå•æ­¥ç§»åŠ¨çš„æ‰€æœ‰è§„åˆ™
-    private Stack<ICommand> commandHistory = new Stack<ICommand>();//æŒ‡ä»¤æ ˆ
-    private int currentLevelIndex;//å½“å‰å…³å¡ä¸‹æ ‡ï¼ˆ0 èµ·ï¼Œé€‰å…³ç”¨ï¼‰
+    #region ×Ö¶ÎÓë³õÊ¼»¯
+    private GameState state;//Êı¾İ
+    private GameView view;//ÓÎÏ·äÖÈ¾½Å±¾
+    private MoveEngine engine;//ÒÆ¶¯ÍÆµ¼ÒıÇæ£ºµ¥²½ÒÆ¶¯µÄËùÓĞ¹æÔò
+    private Stack<ICommand> commandHistory = new Stack<ICommand>();//Ö¸ÁîÕ»
+    private int currentLevelIndex;//µ±Ç°¹Ø¿¨ÏÂ±ê£¨0 Æğ£¬Ñ¡¹ØÓÃ£©
 
-    //éŸ³æ•ˆäº‹ä»¶ï¼šæ§åˆ¶å™¨åœ¨å…³é”®èŠ‚ç‚¹å‘å¸ƒï¼ˆåªç®¡"å‘ç”Ÿäº†ä»€ä¹ˆ"ï¼‰ï¼Œè®¢é˜…æ–¹ï¼ˆAudioManager ç­‰ï¼‰è‡ªå·±å†³å®šæ€ä¹ˆæ’­
-    //OnMoveFailed=å¤±æ•ˆç§»åŠ¨ï¼ˆæ’å¢™æ¨ä¸åŠ¨ï¼›è½¬åœºä¸­è¢«é—¸æ‰çš„æŒ‰é”®ä¸ç®—ï¼Œé‚£ä¸æ˜¯ç©å®¶çš„æœ‰æ•ˆå°è¯•ï¼‰
-    //OnNormalMoved=æ™®é€šç§»åŠ¨æˆåŠŸï¼ˆå«æ¨ç®±ï¼Œæœ¬æ­¥æ²¡æœ‰ä»»ä½•å®ä½“è·¨è¶Šç©ºé—´ï¼‰
-    //OnCrossSpaceMoved=æœ¬æ­¥æœ‰å®ä½“è·¨è¶Šç©ºé—´ï¼ˆç©å®¶è¿›å‡ºå®¹å™¨ã€ç®±å­æ¨å…¥/æ¨å‡ºå®¹å™¨ã€é€’å½’ä¼ é€ï¼‰
-    //OnBoxCorrect=æœ¬æ­¥æœ‰å®ä½“æ–°å‹ä¸Š"ç±»å‹é…å¯¹"çš„ç›®æ ‡æ ¼ï¼šç©å®¶å‹ä¸Š Uã€ç®±å­å‹ä¸Š Nï¼ˆç”¨æˆ·å®šç¨¿å£å¾„ï¼›
-    //ç©å®¶å‹ Nã€ç®±å­å‹ U ä¹Ÿæ»¡è¶³èƒœåˆ©æ¡ä»¶ï¼Œä½†ä¸å“å½’ä½éŸ³â€”â€”èƒœåˆ©ä¸éŸ³æ•ˆæ˜¯ä¸¤æ¡å£å¾„ï¼‰
-    public event Action OnMoveFailed;
-    public event Action OnNormalMoved;
-    public event Action OnCrossSpaceMoved;
-    public event Action OnBoxCorrect;
-    //é€šå…³äº‹ä»¶ï¼šGameUIController è®¢é˜…åå¼¹é€šå…³é¢æ¿ï¼ˆå‚æ•°=åˆšé€šå…³çš„å…³å¡ä¸‹æ ‡ï¼Œ0 èµ·ï¼›è§£é”/æ—¥å¿—åœ¨æ§åˆ¶å™¨è¿™åšï¼Œå¼¹çª—å½’ UI å±‚ï¼‰
-    public event Action<int> OnLevelCompleted;
+    //ÒôĞ§/Í¨¹ØÊÂ¼ş£º¿ØÖÆÆ÷ÔÚ¹Ø¼ü½Úµã·¢²¼µ½ÊÂ¼şÖĞĞÄ£¨Ö»¹Ü"·¢ÉúÁËÊ²Ã´"£©£¬¶©ÔÄ·½£¨MusicMgr/UI µÈ£©×Ô¼º¾ö¶¨ÔõÃ´ÏìÓ¦
+    //E_Move_Failed=Ê§Ğ§ÒÆ¶¯£¨×²Ç½ÍÆ²»¶¯£»×ª³¡ÖĞ±»Õ¢µôµÄ°´¼ü²»Ëã£¬ÄÇ²»ÊÇÍæ¼ÒµÄÓĞĞ§³¢ÊÔ£©
+    //E_Normal_Moved=ÆÕÍ¨ÒÆ¶¯³É¹¦£¨º¬ÍÆÏä£¬±¾²½Ã»ÓĞÈÎºÎÊµÌå¿çÔ½¿Õ¼ä£©
+    //E_Cross_Space_Moved=±¾²½ÓĞÊµÌå¿çÔ½¿Õ¼ä£¨Íæ¼Ò½ø³öÈİÆ÷¡¢Ïä×ÓÍÆÈë/ÍÆ³öÈİÆ÷¡¢µİ¹é´«ËÍ£©
+    //E_Box_Correct=±¾²½ÓĞÊµÌåĞÂÑ¹ÉÏ"ÀàĞÍÅä¶Ô"µÄÄ¿±ê¸ñ£ºÍæ¼ÒÑ¹ÉÏ U¡¢Ïä×ÓÑ¹ÉÏ N
+    //E_Level_Completed=Í¨¹Ø£¨²ÎÊı=¸ÕÍ¨¹ØµÄ¹Ø¿¨ÏÂ±ê£¬0 Æğ£»½âËø/ÈÕÖ¾ÔÚ¿ØÖÆÆ÷Õâ×ö£¬µ¯´°¹é UI ²ã£©
 
     void Start()
     {
         view = GetComponent<GameView>();
-        LoadLevel(0);//ä»ç¬¬ä¸€å…³å¼€å§‹
+        MusicMgr.Instance.PlayBKMusic("BGM");//Ö±½ÓÅÜÓÎÏ·³¡¾°£¨¿ª·¢µ÷ÊÔ£©Ò²²¹Ò»·İ BGM£»´ÓÖ÷½çÃæ½øÀ´Ê±ÒÑÔÚ²¥£¬²»»áÖØÍ·
+        RegisterInput();//ÊäÈë¹ÜÀí£º×¢²á¼üÎ» + ¶©ÔÄÊäÈëÊÂ¼ş
+        LoadLevel(0);//´ÓµÚÒ»¹Ø¿ªÊ¼
     }
 
-    //åŠ è½½å…³å¡ï¼ˆé€‰å…³/é‡å¼€å…±ç”¨çš„å”¯ä¸€å…¥å£ï¼‰ï¼šé‡å»ºæ•°æ®ä¸æ¸²æŸ“ã€æ¸…ç©ºæ’¤é”€å†å²ã€‚
-    //æ­£å¼å…¥å£ï¼šé€‰å…³é¢æ¿ï¼ˆæ¸¸æˆè¿›åœºæ™¯å³å¼¹å‡ºï¼‰ã€é€šå…³é¢æ¿"ä¸‹ä¸€å…³"ã€ï¼ˆå†…éƒ¨ï¼‰é‡è½½å½“å‰å…³
+    //¼ÓÔØ¹Ø¿¨£¨Ñ¡¹Ø/ÖØ¿ª¹²ÓÃµÄÎ¨Ò»Èë¿Ú£©£ºÖØ½¨Êı¾İÓëäÖÈ¾¡¢Çå¿Õ³·ÏúÀúÊ·¡£
+    //ÕıÊ½Èë¿Ú£ºÑ¡¹ØÃæ°å£¨ÓÎÏ·½ø³¡¾°¼´µ¯³ö£©¡¢Í¨¹ØÃæ°å"ÏÂÒ»¹Ø"¡¢£¨ÄÚ²¿£©ÖØÔØµ±Ç°¹Ø
     public void LoadLevel(int index)
     {
         if (Levels.All.Length == 0)
         {
-            Debug.LogError("å…³å¡è¡¨æ˜¯ç©ºçš„ï¼šLevels.All é‡Œæ²¡æœ‰ä»»ä½•å…³å¡");
+            Debug.LogError("¹Ø¿¨±íÊÇ¿ÕµÄ£ºLevels.All ÀïÃ»ÓĞÈÎºÎ¹Ø¿¨");
             return;
         }
         if (index < 0 || index >= Levels.All.Length)
         {
-            Debug.LogError("å…³å¡ç¼–å·è¶Šç•Œï¼šç¬¬ " + (index + 1) + " å…³ï¼ˆå…± " + Levels.All.Length + " å…³ï¼‰");
+            Debug.LogError("¹Ø¿¨±àºÅÔ½½ç£ºµÚ " + (index + 1) + " ¹Ø£¨¹² " + Levels.All.Length + " ¹Ø£©");
             return;
         }
         currentLevelIndex = index;
-        state = new GameState(Levels.All[index]);//è¯»å–åœ°å›¾æ•°æ®
+        state = new GameState(Levels.All[index]);//¶ÁÈ¡µØÍ¼Êı¾İ
         engine = new MoveEngine(state);
-        commandHistory.Clear();//æ’¤é”€å†å²å±äºä¸Šä¸€å…³ï¼Œä¸€å¹¶æ¸…ç©º
-        view.InitMap(state);//æ¸²æŸ“åˆå§‹åœ°å›¾ï¼ˆå†…éƒ¨ä¼šæ¸…æ‰ä¸Šä¸€å…³æ®‹ç•™çš„æ‰€æœ‰æ¼”å‡ºï¼‰
-        Debug.Log("åŠ è½½å…³å¡ " + (index + 1) + "/" + Levels.All.Length + "ï¼š" + Levels.All[index].name);
+        commandHistory.Clear();//³·ÏúÀúÊ·ÊôÓÚÉÏÒ»¹Ø£¬Ò»²¢Çå¿Õ
+        view.InitMap(state);//äÖÈ¾³õÊ¼µØÍ¼£¨ÄÚ²¿»áÇåµôÉÏÒ»¹Ø²ĞÁôµÄËùÓĞÑİ³ö£©
+        Debug.Log("¼ÓÔØ¹Ø¿¨ " + (index + 1) + "/" + Levels.All.Length + "£º" + Levels.All[index].name);
     }
     #endregion
 
-    #region è¾“å…¥ï¼ˆé”®ç›˜ + é¼ æ ‡ï¼‰
-    void Update()
+    #region ÊäÈë£¨InputMgr Í³Ò»¼ì²â°´¼ü ¡ú ÊÂ¼şÖĞĞÄ·Ö·¢ ¡ú ±¾ÀàÏìÓ¦£©
+    //½øÓÎÏ·³¡¾°Ê±×¢²á¼üÎ»£¨InputMgr ÊÇÈ«¾Öµ¥Àı£¬½ø³¡¾°ÖØĞÂ×¢²á¼´¸²¸Ç¾É¼üÎ»£©£»Ïú»ÙÊ±ÍË¶©
+    private void RegisterInput()
     {
-        //UI é¢æ¿ï¼ˆé€€å‡ºç¡®è®¤/é€‰å…³ï¼‰å¼€ç€æ—¶å†»ä½å…¨éƒ¨æ¸¸æˆè¾“å…¥ï¼šæ­¤åˆ»çš„é”®ç›˜é¼ æ ‡å±äºé¢æ¿ï¼Œä¸å±äºæ¸¸æˆ
-        if (GameUIController.IsAnyPanelOpen) return;
-        if (Input.GetKeyDown(KeyCode.Z))
-        {
-            Undo();
-            return;//ä¸æ‰§è¡Œåé¢çš„ç§»åŠ¨åˆ¤å®šï¼ˆé¿å…å†²çªï¼‰
-        }
-        //é‡å¼€æœ¬å…³ï¼ˆç”¨æˆ·ç¡®è®¤ä¿ç•™çš„æ­£å¼åŠŸèƒ½ï¼›é€‰å…³çƒ­é”®å·²ç§»é™¤ï¼šæµ‹è¯•æœŸçš„ N=ä¸‹ä¸€å…³ã€æ•°å­—é”®=è·³å…³åºŸå¼ƒï¼Œæ­£å¼å…¥å£=é€‰å…³é¢æ¿ï¼‰
-        if (Input.GetKeyDown(KeyCode.R)) { LoadLevel(currentLevelIndex); return; }
-        //é¼ æ ‡ï¼šå·¦é”®=è§†è§’è¿›å…¥ç‚¹ä¸­çš„å®¹å™¨ï¼ˆåªè¿›ä¸€å±‚ï¼‰ï¼Œå³é”®=è§†è§’é€€ä¸Šä¸€å±‚ï¼ˆåªåŠ¨è§†è§’ï¼Œç©å®¶ä¸åŠ¨ï¼‰
-        if (Input.GetMouseButtonDown(0))
-        {
-            view.TryFocusContainerUnderMouse();
-            return;
-        }
-        if (Input.GetMouseButtonDown(1))
-        {
-            view.FocusOutward();
-            return;
-        }
-        Vector2Int dir = Vector2Int.zero;
-        // è·å–è¾“å…¥ï¼ˆæ³¨æ„ï¼šx æ˜¯è¡Œï¼Œå‘ä¸‹é€’å¢ï¼›y æ˜¯åˆ—ï¼Œå‘å³é€’å¢ï¼‰
-        if (Input.GetKeyDown(KeyCode.W)) dir = new Vector2Int(-1, 0); // ä¸Š
-        else if (Input.GetKeyDown(KeyCode.S)) dir = new Vector2Int(1, 0);  // ä¸‹
-        else if (Input.GetKeyDown(KeyCode.A)) dir = new Vector2Int(0, -1); // å·¦
-        else if (Input.GetKeyDown(KeyCode.D)) dir = new Vector2Int(0, 1);  // å³
-        if (dir != Vector2Int.zero)
-        {
-            TryMove(dir);
-        }
+        //¼üÅÌ£º·½Ïò£¨WASD£©+ »ØËİ£¨Z£©+ ÖØ¿ª±¾¹Ø£¨R£©£»Êó±ê£º×ó¼ü=ÊÓ½Ç½øÈİÆ÷£¬ÓÒ¼ü=ÊÓ½ÇÍËÒ»²ã
+        InputMgr.Instance.ChangeKeyboardInfo(E_EventType.E_Input_Up, KeyCode.W, InputInfo.E_InputType.Down);
+        InputMgr.Instance.ChangeKeyboardInfo(E_EventType.E_Input_Down, KeyCode.S, InputInfo.E_InputType.Down);
+        InputMgr.Instance.ChangeKeyboardInfo(E_EventType.E_Input_Left, KeyCode.A, InputInfo.E_InputType.Down);
+        InputMgr.Instance.ChangeKeyboardInfo(E_EventType.E_Input_Right, KeyCode.D, InputInfo.E_InputType.Down);
+        InputMgr.Instance.ChangeKeyboardInfo(E_EventType.E_Input_Undo, KeyCode.Z, InputInfo.E_InputType.Down);
+        InputMgr.Instance.ChangeKeyboardInfo(E_EventType.E_Input_Restart, KeyCode.R, InputInfo.E_InputType.Down);
+        InputMgr.Instance.ChangeMouseInfo(E_EventType.E_Input_LeftClick, 0, InputInfo.E_InputType.Down);
+        InputMgr.Instance.ChangeMouseInfo(E_EventType.E_Input_RightClick, 1, InputInfo.E_InputType.Down);
+        InputMgr.Instance.StartOrCloseInputMgr(true);//¿ªÆôÊäÈë¼ì²â
+
+        EventCenter.Instance.AddEventListener(E_EventType.E_Input_Up, OnInputUp);
+        EventCenter.Instance.AddEventListener(E_EventType.E_Input_Down, OnInputDown);
+        EventCenter.Instance.AddEventListener(E_EventType.E_Input_Left, OnInputLeft);
+        EventCenter.Instance.AddEventListener(E_EventType.E_Input_Right, OnInputRight);
+        EventCenter.Instance.AddEventListener(E_EventType.E_Input_Undo, OnInputUndo);
+        EventCenter.Instance.AddEventListener(E_EventType.E_Input_Restart, OnInputRestart);
+        EventCenter.Instance.AddEventListener(E_EventType.E_Input_LeftClick, OnInputLeftClick);
+        EventCenter.Instance.AddEventListener(E_EventType.E_Input_RightClick, OnInputRightClick);
     }
 
+    private void OnDestroy()
+    {
+        EventCenter.Instance.RemoveEventListener(E_EventType.E_Input_Up, OnInputUp);
+        EventCenter.Instance.RemoveEventListener(E_EventType.E_Input_Down, OnInputDown);
+        EventCenter.Instance.RemoveEventListener(E_EventType.E_Input_Left, OnInputLeft);
+        EventCenter.Instance.RemoveEventListener(E_EventType.E_Input_Right, OnInputRight);
+        EventCenter.Instance.RemoveEventListener(E_EventType.E_Input_Undo, OnInputUndo);
+        EventCenter.Instance.RemoveEventListener(E_EventType.E_Input_Restart, OnInputRestart);
+        EventCenter.Instance.RemoveEventListener(E_EventType.E_Input_LeftClick, OnInputLeftClick);
+        EventCenter.Instance.RemoveEventListener(E_EventType.E_Input_RightClick, OnInputRightClick);
+    }
+
+    //UI Ãæ°å£¨ÍË³öÈ·ÈÏ/Ñ¡¹Ø/Í¨¹Ø£©¿ª×ÅÊ±¶³×¡È«²¿ÓÎÏ·ÊäÈë£º´Ë¿ÌµÄ¼üÅÌÊó±êÊôÓÚÃæ°å£¬²»ÊôÓÚÓÎÏ·
+    private bool InputBlocked
+    {
+        get { return GameUIController.IsAnyPanelOpen; }
+    }
+
+    private void OnInputUp() { MoveByDir(new Vector2Int(-1, 0)); } // ÉÏ£¨x ÊÇĞĞ£¬ÏòÏÂµİÔö£©
+    private void OnInputDown() { MoveByDir(new Vector2Int(1, 0)); }  // ÏÂ
+    private void OnInputLeft() { MoveByDir(new Vector2Int(0, -1)); } // ×ó£¨y ÊÇÁĞ£¬ÏòÓÒµİÔö£©
+    private void OnInputRight() { MoveByDir(new Vector2Int(0, 1)); }  // ÓÒ
+
+    private void MoveByDir(Vector2Int dir)
+    {
+        if (InputBlocked) return;
+        TryMove(dir);
+    }
+
+    private void OnInputUndo()
+    {
+        if (InputBlocked) return;
+        Undo();
+    }
+
+    //ÖØ¿ª±¾¹Ø£¨ÓÃ»§È·ÈÏ±£ÁôµÄÕıÊ½¹¦ÄÜ£»Ñ¡¹ØÈÈ¼üÒÑÒÆ³ı£º²âÊÔÆÚµÄ N=ÏÂÒ»¹Ø¡¢Êı×Ö¼ü=Ìø¹Ø·ÏÆú£¬ÕıÊ½Èë¿Ú=Ñ¡¹ØÃæ°å£©
+    private void OnInputRestart()
+    {
+        if (InputBlocked) return;
+        LoadLevel(currentLevelIndex);
+    }
+
+    //Êó±ê£º×ó¼ü=ÊÓ½Ç½øÈëµãÖĞµÄÈİÆ÷£¨Ö»½øÒ»²ã£©£¬ÓÒ¼ü=ÊÓ½ÇÍËÉÏÒ»²ã£¨Ö»¶¯ÊÓ½Ç£¬Íæ¼Ò²»¶¯£©
+    private void OnInputLeftClick()
+    {
+        if (InputBlocked) return;
+        view.TryFocusContainerUnderMouse();
+    }
+
+    private void OnInputRightClick()
+    {
+        if (InputBlocked) return;
+        view.FocusOutward();
+    }
     #endregion
 
-    #region å‘½ä»¤æ‰§è¡Œä¸æ’¤é”€ï¼ˆTryMove è–„å£³ â†’ engine æ¨å¯¼ï¼›Execute ç™»è®°å†å²ï¼›Undo åå‘ï¼‰
-    //è–„å£³ï¼šè½¬åœºé—¸é—¨åœ¨è¿™ï¼ˆè¦çœ‹ viewï¼‰ï¼Œè§„åˆ™æ¨å¯¼å…¨éƒ¨äº¤ç»™ engineâ€”â€”å¯è¡Œè¿”å›å‘½ä»¤ï¼Œnull=æœ¬æ­¥æ— æ•ˆ
+    #region ÃüÁîÖ´ĞĞÓë³·Ïú£¨TryMove ±¡¿Ç ¡ú engine ÍÆµ¼£»Execute µÇ¼ÇÀúÊ·£»Undo ·´Ïò£©
+    //±¡¿Ç£º×ª³¡Õ¢ÃÅÔÚÕâ£¨Òª¿´ view£©£¬¹æÔòÍÆµ¼È«²¿½»¸ø engine¡ª¡ª¿ÉĞĞ·µ»ØÃüÁî£¬null=±¾²½ÎŞĞ§
     private void TryMove(Vector2Int dir)
     {
-        //0.5 ç§’è½¬åœºåŠ¨ç”»æ’­æ”¾ä¸­ä¸æ¥å—é”®ç›˜ç›‘å¬
+        //0.5 Ãë×ª³¡¶¯»­²¥·ÅÖĞ²»½ÓÊÜ¼üÅÌ¼àÌı
         if (view.IsTransiting) return;
         MoveCommand cmd = engine.TryMove(dir);
         if (cmd != null) Execute(cmd);
-        else OnMoveFailed?.Invoke();//å¤±æ•ˆç§»åŠ¨ï¼ˆæ’å¢™/æ¨ä¸åŠ¨ï¼‰ï¼šå‘å¸ƒå¤±è´¥éŸ³æ•ˆäº‹ä»¶
+        else EventCenter.Instance.EventTrigger(E_EventType.E_Move_Failed);//Ê§Ğ§ÒÆ¶¯£¨×²Ç½/ÍÆ²»¶¯£©£º·¢²¼Ê§°ÜÒôĞ§ÊÂ¼ş
     }
 
     private void Execute(MoveCommand walkCmd)
     {
-        //æ‰§è¡Œå‰å…ˆæ‹å¿«ç…§ï¼šç›®æ ‡æ ¼çš„å‹ä½æƒ…å†µï¼ˆç”¨äºå·®åˆ†å‡º"æœ¬æ­¥æ–°å‹ä¸Šçš„"â€”â€”å½’ä½éŸ³æ•ˆçš„åˆ¤å®šä¾æ®ï¼‰
+        //Ö´ĞĞÇ°ÏÈÅÄ¿ìÕÕ£ºÄ¿±ê¸ñµÄÑ¹×¡Çé¿ö£¨ÓÃÓÚ²î·Ö³ö"±¾²½ĞÂÑ¹ÉÏµÄ"¡ª¡ª¹éÎ»ÒôĞ§µÄÅĞ¶¨ÒÀ¾İ£©
         TargetSnapshot before = SnapshotTargets();
         walkCmd.Execute(state);
         commandHistory.Push(walkCmd);
-        //æ›´æ–°æ¸²æŸ“
+        //¸üĞÂäÖÈ¾
         view.UpdateVisuals(state, walkCmd.GetCrossSpaceBoxMoves(), walkCmd.IsRecursionTeleport);
-        //è¿™é‡Œæˆ‘æœ‰ç–‘æƒ‘ï¼Œæ—¢ç„¶ä½ éƒ½åˆ¤æ–­äº†ï¼Œä¸ºä»€ä¹ˆä¸æŠŠè¿™é‡Œçš„åˆ¤æ–­äº¤ç»™UpdateVisualså‘¢
-        //é€’å½’å¹½çµç®±æ¸²æŸ“
+        //ÕâÀïÎÒÓĞÒÉ»ó£¬¼ÈÈ»Äã¶¼ÅĞ¶ÏÁË£¬ÎªÊ²Ã´²»°ÑÕâÀïµÄÅĞ¶Ï½»¸øUpdateVisualsÄØ
+        //µİ¹éÓÄÁéÏääÖÈ¾
         if (walkCmd.IsRecursionTeleport)
             view.PlayRecursionTeleport(walkCmd.TeleportIsBox, walkCmd.TeleportIsEnter, walkCmd.TeleportFromPos, walkCmd.TeleportToPos);
-        PublishStepSounds(walkCmd, before);//ç»Ÿä¸€å‘å¸ƒæœ¬æ­¥çš„éŸ³æ•ˆäº‹ä»¶
+        PublishStepSounds(walkCmd, before);//Í³Ò»·¢²¼±¾²½µÄÒôĞ§ÊÂ¼ş
         if (CheckWin())
         {
-            LevelProgress.UnlockNext(currentLevelIndex);//é€šå…³è§£é”ä¸‹ä¸€å…³ï¼ˆPlayerPrefs æŒä¹…åŒ–ï¼Œé€‰å…³é¢æ¿æ®æ­¤åˆ·æ–°ï¼‰
-            Debug.Log("ç¬¬" + (currentLevelIndex + 1) + "å…³æ­£ç¡®");
-            OnLevelCompleted?.Invoke(currentLevelIndex);//é€šçŸ¥ UIï¼šå¼¹"é¡ºåˆ©é€šå…³"é¢æ¿
+            LevelProgress.UnlockNext(currentLevelIndex);//Í¨¹Ø½âËøÏÂÒ»¹Ø£¨PlayerPrefs ³Ö¾Ã»¯£¬Ñ¡¹ØÃæ°å¾İ´ËË¢ĞÂ£©
+            Debug.Log("µÚ" + (currentLevelIndex + 1) + "¹ØÕıÈ·");
+            EventCenter.Instance.EventTrigger(E_EventType.E_Level_Completed, currentLevelIndex);//Í¨Öª UI£ºµ¯"Ë³ÀûÍ¨¹Ø"Ãæ°å
         }
     }
 
     /// <summary>
-    /// é€€å›æŒ‡ä»¤
+    /// ÍË»ØÖ¸Áî
     /// </summary>
     private void Undo()
     {
-        //è½¬åœºåŠ¨ç”»æ‹’ç»ç›‘å¬
+        //×ª³¡¶¯»­¾Ü¾ø¼àÌı
         if (view.IsTransiting) return;
         if (commandHistory.Count > 0)
         {
             ICommand cmd = commandHistory.Pop();
-            //æ’¤é”€å‰å¿«ç…§ï¼šæ’¤é”€ä¹Ÿå¯èƒ½æŠŠç©å®¶/ç®±å­é€€å›ç±»å‹é…å¯¹çš„ç›®æ ‡æ ¼ï¼ˆå·®åˆ†æ–¹å‘ä¸æ‰§è¡Œç›¸åŒï¼‰
+            //³·ÏúÇ°¿ìÕÕ£º³·ÏúÒ²¿ÉÄÜ°ÑÍæ¼Ò/Ïä×ÓÍË»ØÀàĞÍÅä¶ÔµÄÄ¿±ê¸ñ£¨²î·Ö·½ÏòÓëÖ´ĞĞÏàÍ¬£©
             TargetSnapshot before = SnapshotTargets();
             cmd.Undo(state);
-            //å–å‡ºæŒ‡ä»¤ä¸­çš„è·¨ç®±è®°å½•
+            //È¡³öÖ¸ÁîÖĞµÄ¿çÏä¼ÇÂ¼
             List<MoveCommand.MoveInfo> cross = null;
             MoveCommand mc = cmd as MoveCommand;
             if (mc != null)
@@ -143,43 +183,38 @@ public class GameController : MonoBehaviour
                 cross = mc.GetCrossSpaceBoxMoves();
                 for (int i = 0; i < cross.Count; i++) cross[i] = cross[i].Reversed();
             }
-            //åˆ¤æ–­æ˜¯å¦æ˜¯è·¨è¶Šç©ºé—´çš„æŒ‡ä»¤
+            //ÅĞ¶ÏÊÇ·ñÊÇ¿çÔ½¿Õ¼äµÄÖ¸Áî
             bool teleportUndo = mc != null && mc.IsRecursionTeleport;
-            //æ’¤é”€çš„ä¼ é€æ­¥åŒæ ·æœ‰ 0.5 ç§’æ›¿èº«åŠ¨ç”»ï¼šæ•´æ­¥ç»Ÿä¸€ 0.5 ç§’ï¼Œé˜²æ­¢åˆ«çš„ç‰©ä½“ 0.15 ç§’èµ°å®Œç©¿æ¨¡
+            //³·ÏúµÄ´«ËÍ²½Í¬ÑùÓĞ 0.5 ÃëÌæÉí¶¯»­£ºÕû²½Í³Ò» 0.5 Ãë£¬·ÀÖ¹±ğµÄÎïÌå 0.15 Ãë×ßÍê´©Ä£
             view.UpdateVisuals(state, cross, teleportUndo);
-            //åŒç†ï¼Œæˆ‘è®¤ä¸ºè¿™é‡Œçš„å¹½çµç®±åŠ¨ç”»ä¹Ÿå¯ä»¥ç”±UpdateVisualæ¥åšåˆ¤æ–­
+            //Í¬Àí£¬ÎÒÈÏÎªÕâÀïµÄÓÄÁéÏä¶¯»­Ò²¿ÉÒÔÓÉUpdateVisualÀ´×öÅĞ¶Ï
             if (teleportUndo)
                 view.PlayRecursionTeleport(mc.TeleportIsBox, !mc.TeleportIsEnter, mc.TeleportToPos, mc.TeleportFromPos);
-            //æ’¤é”€åœ¨å¬æ„Ÿä¸Šä¹Ÿæ˜¯ä¸€æ­¥ç§»åŠ¨ï¼šä¸æ‰§è¡Œå…±ç”¨åŒä¸€å¥—éŸ³æ•ˆäº‹ä»¶åˆ¤å®šï¼ˆæ’¤é”€å½’ä½åŒæ ·å“å½’ä½éŸ³ï¼‰
+            //³·ÏúÔÚÌı¸ĞÉÏÒ²ÊÇÒ»²½ÒÆ¶¯£ºÓëÖ´ĞĞ¹²ÓÃÍ¬Ò»Ì×ÒôĞ§ÊÂ¼şÅĞ¶¨£¨³·Ïú¹éÎ»Í¬ÑùÏì¹éÎ»Òô£©
             if (mc != null) PublishStepSounds(mc, before);
         }
     }
     #endregion
 
-    #region èƒœåˆ©åˆ¤å®šä¸ç›®æ ‡æ ¼å¿«ç…§ï¼ˆå½’ä½éŸ³æ•ˆå…±ç”¨ï¼‰
-    //èƒœåˆ©æ¡ä»¶ï¼šæœ¬å…³æ‰€æœ‰åœ°å›¾ä¸Šçš„æ¯ä¸ª Nï¼ˆç®±å­ç›®æ ‡ï¼‰å’Œ Uï¼ˆç©å®¶ç›®æ ‡ï¼‰éƒ½è¦è¢«"å®ä½“"å‹ä½ã€‚
-    //å®ä½“ = ç©å®¶ / æ™®é€šç®±å­ / å®¹å™¨ç®±å­ / é€’å½’ç®±å­ï¼Œå››ç§ç­‰ä»·ï¼ˆç©å®¶æœ¬è´¨ä¹Ÿæ˜¯ç®±å­ï¼‰â€”â€”
-    //ç¬¬2å…³ç»ˆå±€ç©å®¶è¦è‡ªå·±ç«™ä¸Šä¸€ä¸ª Nã€ç¬¬3å…³è¦æŠŠå®¹å™¨æ¨ä¸Š Uã€æŠŠ B æ¨ä¸Šå›¾2çš„ Uï¼Œéƒ½æ˜¯æŒ‰è¿™æ¡è§„åˆ™è®¾è®¡çš„ã€‚
-    //ç©å®¶åªæœ‰ä¸€ä¸ªï¼šä»–å½“å‰åœ¨å“ªä¸ªç©ºé—´ï¼Œåªæœ‰é‚£ä¸ªç©ºé—´çš„æ ¼æ‰å¯èƒ½è¢«ä»–å‹ä½
-    //æ³¨æ„å£å¾„ï¼šèƒœåˆ©è®¤"ä»»æ„å®ä½“å‹ä»»æ„ç›®æ ‡"ï¼›å½’ä½éŸ³æ•ˆåªè®¤"ç±»å‹é…å¯¹"ï¼ˆç©å®¶å‹ Uã€ç®±å­å‹ Nï¼‰â€”â€”
-    //ä¸¤å¥—å£å¾„å…±ç”¨åŒä¸€æ¬¡æ‰«æï¼ˆSnapshotTargetsï¼‰ï¼Œè§„åˆ™åªå†™ä¸€ä»½
+    #region Ê¤ÀûÅĞ¶¨ÓëÄ¿±ê¸ñ¿ìÕÕ£¨¹éÎ»ÒôĞ§¹²ÓÃ£©
+    //Ê¤ÀûÌõ¼ş£¨ÀàĞÍÅä¶Ô£©£ºÍæ¼Ò±ØĞëÑ¹×¡ËùÓĞ U£¨Íæ¼ÒÄ¿±ê£©£¬Ïä×Ó£¨ÆÕÍ¨/ÈİÆ÷/µİ¹é£©±ØĞëÑ¹×¡ËùÓĞ N£¨Ïä×ÓÄ¿±ê£©¡ª¡ª
+    //Ã¿¸öÄ¿±ê¸ñ¶¼±»¶ÔÓ¦ÀàĞÍµÄÊµÌåÑ¹×¡²ÅËãÍ¨¹Ø£»Íæ¼ÒÑ¹ N¡¢Ïä×ÓÑ¹ U Ò»ÂÉ²»Ëã¡£
+    //Íæ¼ÒÖ»ÓĞÒ»¸ö£ºËûµ±Ç°ÔÚÄÄ¸ö¿Õ¼ä£¬Ö»ÓĞÄÇ¸ö¿Õ¼äµÄ¸ñ²Å¿ÉÄÜ±»ËûÑ¹×¡
+    //Ê¤ÀûÓë¹éÎ»ÒôĞ§Í¬Ò»¿Ú¾¶£¨SnapshotTargets Ò»´ÎÉ¨Ãè£¬¹æÔòÖ»Ğ´Ò»·İ£©
     private bool CheckWin()
     {
-        //èƒœåˆ© = å·²å‹ä½çš„ç›®æ ‡æ ¼æ•° = ç›®æ ‡æ ¼æ€»æ•°ï¼ˆä¸€ä¸ªä¸ç¼ºï¼‰
-        return SnapshotTargets().occupiedAny.Count == CountAllTargets();
+        //Ê¤Àû = ÀàĞÍÅä¶ÔµÄ¸ñÊı = Ä¿±ê¸ñ×ÜÊı£¨Ò»¸ö²»È±£©
+        TargetSnapshot snap = SnapshotTargets();
+        return snap.playerMatch.Count + snap.boxMatch.Count == CountAllTargets();
     }
-
-    //ç›®æ ‡æ ¼å¿«ç…§ï¼šä¸€æ¬¡æ‰«æåŒæ—¶ç®—ä¸‰ä»½å£å¾„ï¼ˆé”®éƒ½æ˜¯ ç©ºé—´ID+æ ¼åæ ‡ï¼‰
-    //occupiedAny=è¢«ä»»æ„å®ä½“å‹ä½çš„ç›®æ ‡æ ¼ï¼ˆèƒœåˆ©åˆ¤å®šï¼‰
-    //playerMatch=ç©å®¶å‹ä½çš„ U æ ¼ï¼ˆå½’ä½éŸ³æ•ˆå£å¾„ï¼›ç©å®¶åªæœ‰ä¸€ä¸ªï¼Œæ­¤é›†åˆæœ€å¤šä¸€ä¸ªå…ƒç´ ï¼‰
-    //boxMatch=ç®±å­å‹ä½çš„ N æ ¼ï¼ˆå½’ä½éŸ³æ•ˆå£å¾„ï¼›æ™®é€š/å®¹å™¨/é€’å½’ç®±éƒ½ç®—"ç®±å­"â€”â€”éç©å®¶å®ä½“å°±æ˜¯ç®±å­æ—ï¼‰
+    //Ä¿±ê¸ñ¿ìÕÕ£ºÒ»´ÎÉ¨ÃèÍ¬Ê±ËãÁ½·İ¿Ú¾¶£¨¼ü¶¼ÊÇ ¿Õ¼äID+¸ñ×ø±ê£©
+    //playerMatch=Íæ¼ÒÑ¹×¡µÄ U ¸ñ£¨Ê¤ÀûÅĞ¶¨ + ¹éÎ»ÒôĞ§£»Íæ¼ÒÖ»ÓĞÒ»¸ö£¬´Ë¼¯ºÏ×î¶àÒ»¸öÔªËØ£©
+    //boxMatch=Ïä×ÓÑ¹×¡µÄ N ¸ñ£¨Ê¤ÀûÅĞ¶¨ + ¹éÎ»ÒôĞ§£»ÆÕÍ¨/ÈİÆ÷/µİ¹éÏä¶¼Ëã"Ïä×Ó"¡ª¡ª·ÇÍæ¼ÒÊµÌå¾ÍÊÇÏä×Ó×å£©
     private class TargetSnapshot
     {
-        public HashSet<(string, Vector2Int)> occupiedAny = new HashSet<(string, Vector2Int)>();
         public HashSet<(string, Vector2Int)> playerMatch = new HashSet<(string, Vector2Int)>();
         public HashSet<(string, Vector2Int)> boxMatch = new HashSet<(string, Vector2Int)>();
     }
-
     private TargetSnapshot SnapshotTargets()
     {
         TargetSnapshot snap = new TargetSnapshot();
@@ -193,8 +228,7 @@ public class GameController : MonoBehaviour
                     if (tile != TileType.NeedBox && tile != TileType.NeedPlayer) continue;
                     Vector2Int pos = new Vector2Int(row, col);
                     if (!HasEntityOn(space, pos)) continue;
-                    snap.occupiedAny.Add((space.spaceId, pos));
-                    //ç±»å‹é…å¯¹åˆ†ç±»ï¼šæ ¼ä¸Šç«™ç€çš„ä¸æ˜¯ç©å®¶å°±æ˜¯ç®±å­æ—ä¹‹ä¸€ï¼ˆå®ä½“ä¸ä¼šé‡å ï¼‰
+                    //ÀàĞÍÅä¶Ô·ÖÀà£º¸ñÉÏÕ¾×ÅµÄ²»ÊÇÍæ¼Ò¾ÍÊÇÏä×Ó×åÖ®Ò»£¨ÊµÌå²»»áÖØµş£©
                     if (IsPlayerOn(space, pos))
                     {
                         if (tile == TileType.NeedPlayer) snap.playerMatch.Add((space.spaceId, pos));
@@ -208,8 +242,7 @@ public class GameController : MonoBehaviour
         }
         return snap;
     }
-
-    //ç»Ÿè®¡æœ¬å…³æ‰€æœ‰åœ°å›¾ä¸Š N/U ç›®æ ‡æ ¼çš„æ€»æ•°ï¼ˆèƒœåˆ©åˆ¤å®šçš„å¦ä¸€åŠï¼‰
+    //Í³¼Æ±¾¹ØËùÓĞµØÍ¼ÉÏ N/U Ä¿±ê¸ñµÄ×ÜÊı£¨Ê¤ÀûÅĞ¶¨µÄÁíÒ»°ë£©
     private int CountAllTargets()
     {
         int count = 0;
@@ -226,15 +259,13 @@ public class GameController : MonoBehaviour
         }
         return count;
     }
-
-    //ç©å®¶æ˜¯å¦ç«™åœ¨è¿™ä¸ªæ ¼ä¸Šï¼ˆå¿«ç…§åˆ†ç±»ç”¨ï¼šä¸æ˜¯ç©å®¶å‹çš„ï¼Œå°±æ˜¯ç®±å­æ—ä¹‹ä¸€å‹çš„ï¼‰
+    //Íæ¼ÒÊÇ·ñÕ¾ÔÚÕâ¸ö¸ñÉÏ£¨¿ìÕÕ·ÖÀàÓÃ£º²»ÊÇÍæ¼ÒÑ¹µÄ£¬¾ÍÊÇÏä×Ó×åÖ®Ò»Ñ¹µÄ£©
     private bool IsPlayerOn(Space space, Vector2Int pos)
     {
-        //ç©å®¶åªæœ‰ä¸€ä¸ªï¼šåªå¯èƒ½å‹ä½ä»–å½“å‰æ‰€åœ¨ç©ºé—´é‡Œçš„æ ¼å­
+        //Íæ¼ÒÖ»ÓĞÒ»¸ö£ºÖ»¿ÉÄÜÑ¹×¡Ëûµ±Ç°ËùÔÚ¿Õ¼äÀïµÄ¸ñ×Ó
         return state.CurrentSpace.spaceId == space.spaceId && space.playerPos == pos;
     }
-
-    //æŸä¸ªæ ¼å­ä¸Šæ˜¯å¦ç«™ç€ä»»æ„å®ä½“ï¼ˆæ™®é€šç®±å­/å®¹å™¨ç®±å­/é€’å½’ç®±å­/ç©å®¶ï¼‰
+    //Ä³¸ö¸ñ×ÓÉÏÊÇ·ñÕ¾×ÅÈÎÒâÊµÌå£¨ÆÕÍ¨Ïä×Ó/ÈİÆ÷Ïä×Ó/µİ¹éÏä×Ó/Íæ¼Ò£©
     private bool HasEntityOn(Space space, Vector2Int pos)
     {
         if (space.boxPositions.Contains(pos)) return true;
@@ -244,10 +275,10 @@ public class GameController : MonoBehaviour
     }
     #endregion
 
-    #region éŸ³æ•ˆäº‹ä»¶å‘å¸ƒ
-    //ä¸€æ­¥ï¼ˆæ‰§è¡Œæˆ–æ’¤é”€ï¼‰å®Œæˆåç»Ÿä¸€å‘å¸ƒéŸ³æ•ˆäº‹ä»¶ï¼š
-    //â‘ ç±»å‹é…å¯¹çš„æ–°å‹ä¸Šæ‰å“å½’ä½éŸ³ï¼šç©å®¶æ–°å‹ä¸Š Uã€ç®±å­æ–°å‹ä¸Š Nï¼ˆç©å®¶å‹ Nã€ç®±å­å‹ U åªç®—èƒœåˆ©ä¸ç®—å½’ä½ï¼‰ï¼›
-    //â‘¡è·¨ç©ºé—´ä¸æ™®é€šç§»åŠ¨äºŒé€‰ä¸€ï¼šOnCrossSpaceMoved ä¼˜å…ˆï¼ˆæœ‰ä»»æ„å®ä½“è·¨ç©ºé—´æ—¶ä¸å†ç®—æ™®é€šç§»åŠ¨ï¼‰
+    #region ÒôĞ§ÊÂ¼ş·¢²¼
+    //Ò»²½£¨Ö´ĞĞ»ò³·Ïú£©Íê³ÉºóÍ³Ò»·¢²¼ÒôĞ§ÊÂ¼ş£º
+    //¢ÙÀàĞÍÅä¶ÔµÄĞÂÑ¹ÉÏ²ÅÏì¹éÎ»Òô£ºÍæ¼ÒĞÂÑ¹ÉÏ U¡¢Ïä×ÓĞÂÑ¹ÉÏ N£¨Íæ¼ÒÑ¹ N¡¢Ïä×ÓÑ¹ U Ö»ËãÊ¤Àû²»Ëã¹éÎ»£©£»
+    //¢Ú¿ç¿Õ¼äÓëÆÕÍ¨ÒÆ¶¯¶şÑ¡Ò»£ºOnCrossSpaceMoved ÓÅÏÈ£¨ÓĞÈÎÒâÊµÌå¿ç¿Õ¼äÊ±²»ÔÙËãÆÕÍ¨ÒÆ¶¯£©
     private void PublishStepSounds(MoveCommand cmd, TargetSnapshot before)
     {
         TargetSnapshot now = SnapshotTargets();
@@ -260,10 +291,10 @@ public class GameController : MonoBehaviour
         {
             if (!before.boxMatch.Contains(cell)) { newBoxMatch = true; break; }
         }
-        //åªéœ€è¦çŸ¥é“"æœ‰æ²¡æœ‰æ–°é…å¯¹ä¸Šçš„"ï¼Œå“ä¸€æ¬¡å°±å¤Ÿï¼ˆç©å®¶ä¸ç®±å­åŒä¸€æ­¥å„è‡ªå½’ä½ä¹Ÿåªå“ä¸€å£°ï¼‰
-        if (newPlayerMatch || newBoxMatch) OnBoxCorrect?.Invoke();
-        if (cmd.HasCrossSpaceMove()) OnCrossSpaceMoved?.Invoke();
-        else OnNormalMoved?.Invoke();
+        //Ö»ĞèÒªÖªµÀ"ÓĞÃ»ÓĞĞÂÅä¶ÔÉÏµÄ"£¬ÏìÒ»´Î¾Í¹»£¨Íæ¼ÒÓëÏä×ÓÍ¬Ò»²½¸÷×Ô¹éÎ»Ò²Ö»ÏìÒ»Éù£©
+        if (newPlayerMatch || newBoxMatch) EventCenter.Instance.EventTrigger(E_EventType.E_Box_Correct);
+        if (cmd.HasCrossSpaceMove()) EventCenter.Instance.EventTrigger(E_EventType.E_Cross_Space_Moved);
+        else EventCenter.Instance.EventTrigger(E_EventType.E_Normal_Moved);
     }
     #endregion
 }

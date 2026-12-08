@@ -7,7 +7,8 @@ using TMPro;
 //面板结构（代码自动查找，Inspector 零拖引用）：
 //  SettingsPanel(全屏根, CanvasGroup) → Panel → TitleText / BGMRow[Label+Slider] / SFXRow[Label+Slider] / CloseButton
 //隐藏方式=alpha 0 + 关闭射线拦截（不用 SetActive(false)，否则 Awake 不会跑、齿轮绑定无从发生）。
-//BGM 滑条：实时改 BGMPlayer.volume（主界面当场听见）；SFX 滑条：存值，游戏场景 AudioManager 启动时读取。
+//BGM 滑条：实时改 MusicMgr.ChangeBKMusicValue（主界面当场听见）；SFX 滑条：实时改 MusicMgr.ChangeSoundValue，
+//两者同时持久化到 PlayerPrefs（全局音频单例跨场景沿用）。
 public class SettingsPanel : MonoBehaviour
 {
     public bool IsOpen { get; private set; }
@@ -64,16 +65,17 @@ public class SettingsPanel : MonoBehaviour
 
     //注意：点面板外的关闭不走这里——灰幕 Button 的 onClick 统一负责（点灰幕=关闭）
 
-    //滑条回调：实时生效 + 持久化
+    //滑条回调：实时生效 + 持久化（BGM/音效统一走全局 MusicMgr）
     private void OnBgmChanged(float value)
     {
-        if (BGMPlayer.Instance != null) BGMPlayer.Instance.volume = value;
+        MusicMgr.Instance.ChangeBKMusicValue(value);
         SettingsStore.SetBGMVolume(value);
     }
 
     private void OnSfxChanged(float value)
     {
-        SettingsStore.SetSFXVolume(value);//当前场景没有 AudioManager：存值，进游戏场景时按它初始化
+        MusicMgr.Instance.ChangeSoundValue(value);//全局音效管理器即时生效（跨场景保留）
+        SettingsStore.SetSFXVolume(value);
     }
 
     public void Open()

@@ -49,6 +49,15 @@ public class GameView : MonoBehaviour
         playerVisual = new PlayerVisual(playerPrefab, tree, transform, ViewTweenDuration);
         hoverBlink = new HoverBlink(tree);
         teleportFx = new TeleportFX(transform, playerPrefab, puBoxPrefab, tree, ViewTweenDuration);
+        //帧更新统一交给 MonoMgr：Awake 注册、OnDestroy 注销（MonoMgr 过场景保留，不注销会悬空引用）
+        MonoMgr.Instance.AddUpdateListener(UpdateDrive);
+        MonoMgr.Instance.AddLateUpdateListener(LateUpdateDrive);
+    }
+
+    private void OnDestroy()
+    {
+        MonoMgr.Instance.RemoveUpdateListener(UpdateDrive);
+        MonoMgr.Instance.RemoveLateUpdateListener(LateUpdateDrive);
     }
 
     /// <summary>
@@ -120,10 +129,10 @@ public class GameView : MonoBehaviour
     }
     #endregion
 
-    #region 每帧驱动与镜头贴塔（Update/LateUpdate）
+    #region 每帧驱动与镜头贴塔（MonoMgr 驱动的 Update/LateUpdate）
     //每帧驱动 4 个服务，顺序固定：悬停闪烁 → 幽灵箱 → 玩家实体 → 传送替身（互不依赖，先后不影响结果）
     //cachedState 为空 = 控制器还没调 InitMap（未开局），这一帧直接跳过
-    private void Update()
+    private void UpdateDrive()
     {
         if (cachedState == null) return;
         Camera cam = Camera.main;
@@ -136,9 +145,9 @@ public class GameView : MonoBehaviour
     }
 
     //递归箱视角跟踪：钻在递归箱内层时，镜头每帧贴住当前那层地图的实时位置
-    //放在 LateUpdate：MoveBox 的推动滑动发生在 Update，
+    //放在 LateUpdate 时机：MoveBox 的推动滑动发生在 Update，
     //这里读到的坐标永远是本帧最新值——递归箱被推动的滑动过程中镜头也不落后一帧
-    private void LateUpdate()
+    private void LateUpdateDrive()
     {
         if (cachedState == null) return;
         if (viewTween == null && recursionFakeFocus == null && viewRecursionDepth > 0) TrackRecursionView();

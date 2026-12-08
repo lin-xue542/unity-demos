@@ -16,10 +16,17 @@ public class MenuController : MonoBehaviour
 
     private void Awake()
     {
-        BGMPlayer.EnsureInstance();//主界面就要有音乐；之后切到游戏场景是同一段无缝延续
+        MusicMgr.Instance.PlayBKMusic("BGM");//主界面就要有音乐；之后切到游戏场景是同一段无缝延续（全局音频单例）
+        //帧更新统一交给 MonoMgr：Awake 注册、OnDestroy 注销（MonoMgr 过场景保留，不注销会悬空引用）
+        MonoMgr.Instance.AddUpdateListener(UpdateDrive);
     }
 
-    private void Update()
+    private void OnDestroy()
+    {
+        MonoMgr.Instance.RemoveUpdateListener(UpdateDrive);
+    }
+
+    private void UpdateDrive()
     {
         //小字呼吸闪烁：正弦在 min~max 之间往返
         if (hintText != null)
@@ -27,31 +34,36 @@ public class MenuController : MonoBehaviour
             float t = (Mathf.Sin(Time.time * (2f * Mathf.PI / blinkPeriod)) + 1f) * 0.5f;//0~1
             hintText.alpha = Mathf.Lerp(alphaMin, alphaMax, t);
         }
-
-        if (AnyStartInput()) SceneManager.LoadScene("SampleScene");
     }
 
     private void Start()
     {
         settingsPanel = GetComponentInChildren<SettingsPanel>(true);//面板在 Canvas 子树里（含未激活的）
+        InputMgr.Instance.GetInputInfo(OnAnyKeyInput);//等待"任意键"（InputMgr 统一检测按键）
     }
 
-    //任意键开始的判定：设置面板打开时不开始（面板自己处理点外面=关闭）；键盘任意键；鼠标点任意处——除非点在可交互 UI 上（齿轮等）。
+    //任意键开始的判定：设置面板打开时不开始（继续等待下一次输入）；键盘任意键；鼠标点任意处——除非点在可交互 UI 上（齿轮等）。
     //背景图与小字的 raycastTarget 都已设 false，画面上唯一能拦截射线的就是齿轮按钮：
     //IsPointerOverGameObject 为真 = 悬在齿轮上 = 不算开始（齿轮自己的 onClick 将来管设置面板）。
     //键盘输入不受鼠标位置影响：按键时哪怕指针恰好停在齿轮上也照样开始。
-    private bool AnyStartInput()
+    private void OnAnyKeyInput(InputInfo info)
     {
-        if (settingsPanel != null && settingsPanel.IsOpen) return false;//设置面板开着：此刻的输入属于面板，不属于"开始游戏"
-        bool mouseDown = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2);
-        //键盘：anyKeyDown 也会被鼠标按下触发，先把三键排除掉再认"纯键盘"
-        bool keyPressed = Input.anyKeyDown && !mouseDown;
-        if (keyPressed) return true;
-        if (mouseDown)
+        if (info == null) return;
+        //设置面板开着：此刻的输入属于面板，不属于"开始游戏"——继续等下一次
+        if (settingsPanel != null && settingsPanel.IsOpen)
         {
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return false;
-            return true;
+            InputMgr.Instance.GetInputInfo(OnAnyKeyInput);
+            return;
         }
-        return false;
+        //鼠标按下时点在可交互 UI 上（齿轮等）：不算开始——继续等下一次
+        if (info.keyOrMouse == InputInfo.E_KeyOrMouse.Mouse)
+        {
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            {
+                InputMgr.Instance.GetInputInfo(OnAnyKeyInput);
+                return;
+            }
+        }
+        SceneMgr.Instance.LoadScene("SampleScene");
     }
 }

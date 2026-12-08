@@ -13,7 +13,18 @@ public class WorldHints : MonoBehaviour
     [SerializeField] private float alphaMin = 0.25f;//最暗（若隐）
     [SerializeField] private float alphaMax = 1f;//最亮（若现）
 
-    private void Update()
+    //帧更新统一交给 MonoMgr：Awake 注册、OnDestroy 注销（MonoMgr 过场景保留，不注销会悬空引用）
+    private void Awake()
+    {
+        MonoMgr.Instance.AddUpdateListener(UpdateDrive);
+    }
+
+    private void OnDestroy()
+    {
+        MonoMgr.Instance.RemoveUpdateListener(UpdateDrive);
+    }
+
+    private void UpdateDrive()
     {
         //呼吸闪烁（与 MenuController 同公式）
         if (lines == null) return;

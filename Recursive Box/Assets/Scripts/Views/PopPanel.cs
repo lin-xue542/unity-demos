@@ -3,11 +3,12 @@ using UnityEngine;
 using UnityEngine.UI;
 
 //弹窗面板基类：统一"灰幕 + CanvasGroup 淡入缩放动画 + 点灰幕关闭"的弹出规则。
+//继承 BasePanel：由 UIMgr 统一显示/隐藏（ShowMe→Open、HideMe→Close），面板自己不用管谁来调。
 //子类结构约定（场景里建好，基类自动查找）：
 //  根(全屏 stretch, 本组件+CanvasGroup) → Dim(半透明黑 Image+Button) + Panel(面板本体)
 //子类 override Awake 补自己的控件接线、override OnOpened 在每次打开时刷新内容。
 //隐藏方式=alpha 0 + 关闭射线拦截（不用 SetActive(false)，否则 Awake 不跑、外部按钮无法绑定弹开）。
-public abstract class PopPanel : MonoBehaviour
+public abstract class PopPanel : BasePanel
 {
     public bool IsOpen { get; protected set; }
 
@@ -16,8 +17,9 @@ public abstract class PopPanel : MonoBehaviour
     protected CanvasGroup group;
     protected RectTransform panelRect;
 
-    protected virtual void Awake()
+    protected override void Awake()
     {
+        base.Awake();//BasePanel：收集控件（自动绑定按钮/滑条，默认空实现——面板各自再接自己的监听）
         group = GetComponent<CanvasGroup>();
         if (group == null) group = gameObject.AddComponent<CanvasGroup>();
         panelRect = transform.Find("Panel") as RectTransform;
@@ -28,6 +30,18 @@ public abstract class PopPanel : MonoBehaviour
         if (dimButton != null) dimButton.onClick.AddListener(Close);
 
         ApplyClosedState();//初始隐藏：Awake 必须跑完，隐藏不能靠 SetActive(false)
+    }
+
+    //UIMgr 统一入口：显示=弹出
+    public override void ShowMe()
+    {
+        Open();
+    }
+
+    //UIMgr 统一入口：隐藏=收起
+    public override void HideMe()
+    {
+        Close();
     }
 
     public virtual void Open()
