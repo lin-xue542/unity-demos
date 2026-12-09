@@ -1,9 +1,10 @@
-# ==========================================
-# 仓库根级忽略规则（适用于所有子项目）
-# 每个 Unity 项目自己的 .gitignore 仍然有效；这里兜底根目录和以后新增的项目
-# ==========================================
+# 只跟踪两个真正的项目目录，其余（教程、素材、临时工程）一律不进仓库
+/*
+!/.gitignore
+!/Recursive Box/
+!/ZombieSiege/
 
-# Unity 自动生成的缓存与临时文件
+# Unity 自动生成的缓存与临时文件（子目录内同样生效）
 [Ll]ibrary/
 [Tt]emp/
 [Oo]bj/
@@ -14,7 +15,7 @@
 [Mm]emoryCaptures/
 [Rr]ecordings/
 
-# IDE / 编辑器生成的文件
+# IDE / 编辑器生成
 .vs/
 .idea/
 .vscode/
@@ -32,15 +33,14 @@
 *.opendb
 *.VC.db
 
-# Codely CLI 缓存
+# Codely CLI 缓存与本地历史备份
 .codely-cli/
 .codely/
+.zombie-git-history/
 
-# 操作系统垃圾文件
+# 操作系统垃圾
 .DS_Store
-.DS_Store?
 ._*
-.Spotlight-V100
 .Trashes
 ehthumbs.db
 [Tt]humbs.db
