@@ -50,3 +50,5 @@ ehthumbs.db
 *.aab
 *.unitypackage
 *.app
+# Codely CLI generated cache
+.codely-cli/
