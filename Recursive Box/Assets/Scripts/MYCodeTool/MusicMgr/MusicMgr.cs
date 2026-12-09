@@ -6,7 +6,7 @@ using UnityEngine.Events;
 /// 音乐音效管理器（全局唯一，跨场景）
 /// 职责：BGM 播放（只循环前 loopSeconds 秒，跨场景无缝延续）+ 音效叠加播放（播完自动销毁）。
 /// 事件驱动：构造时订阅游戏事件（移动失败/普通移动/跨空间/归位）——游戏逻辑只报"发生了什么"，怎么响全部由这里决定。
-/// 资源约定：音频文件放 Assets/Resources/Used/ 下（换音效=替换同名文件，不用改代码）。
+/// 资源约定：音频文件放 Assets/Resources/Music/ 下（换音效=替换同名文件，不用改代码）。
 /// 挂载约定：纯 C# 单例（SingletonBase），首次访问自动创建；帧更新由 MonoMgr 统一驱动。
 /// </summary>
 public class MusicMgr : SingletonBase<MusicMgr>
@@ -93,10 +93,10 @@ public class MusicMgr : SingletonBase<MusicMgr>
             bkMusic.loop = true;//保险：即使某帧没来得及归零，也只会循环整曲而不是停住
             bkMusic.spatialBlend = 0f;//2D 播放：背景音乐不做空间衰减
         }
-        AudioClip clip = Resources.Load<AudioClip>("Used/" + name);
+        AudioClip clip = Resources.Load<AudioClip>("Music/" + name);
         if (clip == null)
         {
-            Debug.LogError("MusicMgr：Resources/Used/" + name + " 加载失败（文件不存在或路径大小写不符）");
+            Debug.LogError("MusicMgr：Resources/Music/" + name + " 加载失败（文件不存在或路径大小写不符）");
             return;
         }
         bkMusic.clip = clip;
@@ -131,15 +131,15 @@ public class MusicMgr : SingletonBase<MusicMgr>
     /// <summary>
     /// 播放指定音效（叠加播放，互不打断；播完自动销毁）
     /// </summary>
-    /// <param name="name">音效名字（Used/ 下的文件名）</param>
+    /// <param name="name">音效名字（Music/ 下的文件名）</param>
     /// <param name="isLoop">是否循环</param>
     /// <param name="callBack">播放开始后的回调（可拿到 AudioSource 做 3D 配置）</param>
     public void PlaySound(string name, bool isLoop = false, UnityAction<AudioSource> callBack = null)
     {
-        AudioClip clip = Resources.Load<AudioClip>("Used/" + name);
+        AudioClip clip = Resources.Load<AudioClip>("Music/" + name);
         if (clip == null)
         {
-            Debug.LogError("MusicMgr：Resources/Used/" + name + " 加载失败（文件不存在或路径大小写不符）");
+            Debug.LogError("MusicMgr：Resources/Music/" + name + " 加载失败（文件不存在或路径大小写不符）");
             return;
         }
         GameObject go = new GameObject("Sound_" + name);

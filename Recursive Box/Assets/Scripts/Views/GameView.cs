@@ -38,12 +38,12 @@ public class GameView : MonoBehaviour
     //就要调 InitMap 用 tree 和 playerVisual，必须保证它们此刻已经构造完毕
     private void Awake()
     {
-        GameObject playerPrefab = Resources.Load<GameObject>("Prefabs/Player");
-        GameObject puBoxPrefab = Resources.Load<GameObject>("Prefabs/PuBox");
-        GameObject wallPrefab = Resources.Load<GameObject>("Prefabs/Wall");
-        GameObject needBoxPrefab = Resources.Load<GameObject>("Prefabs/NeedBox");
-        GameObject needPlayerPrefab = Resources.Load<GameObject>("Prefabs/NeedPlayer");
-        GameObject outlinePrefab = Resources.Load<GameObject>("Prefabs/outLine");//容器/递归箱压上 N 时的边框
+        GameObject playerPrefab = Resources.Load<GameObject>("Prefabs/Box/Player");
+        GameObject puBoxPrefab = Resources.Load<GameObject>("Prefabs/Box/PuBox");
+        GameObject wallPrefab = Resources.Load<GameObject>("Prefabs/Terrain/Wall");
+        GameObject needBoxPrefab = Resources.Load<GameObject>("Prefabs/Terrain/NeedBox");
+        GameObject needPlayerPrefab = Resources.Load<GameObject>("Prefabs/Terrain/NeedPlayer");
+        GameObject outlinePrefab = Resources.Load<GameObject>("Prefabs/Terrain/outLine");//容器/递归箱压上 N 时的边框
         tree = new SceneTree(transform, puBoxPrefab, wallPrefab, needBoxPrefab, needPlayerPrefab, playerPrefab, outlinePrefab);
         boxShuttle = new BoxShuttle(transform, puBoxPrefab, tree, ViewTweenDuration);
         playerVisual = new PlayerVisual(playerPrefab, tree, transform, ViewTweenDuration);
