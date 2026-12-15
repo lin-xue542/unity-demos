@@ -134,10 +134,14 @@ public class InputMgr : SingletonBase<InputMgr>
                     }
                 }
                 //把获取到的信息传递给外部
-                getInputInfoCallBack.Invoke(inputInfo);
+                //先把回调取走并复位检测状态，再回调：回调内部可能立刻重新调用 GetInputInfo
+                //（主界面"任意键开始"判定到点击落在 UI 上时，会继续等待下一次输入），
+                //若先回调后清理，会把刚刚注册的新委托清成 null，下一次按键就会对 null 委托调用而报空引用
+                UnityAction<InputInfo> callback = getInputInfoCallBack;
                 getInputInfoCallBack = null;
                 //检测一次后就停止检测了
                 isBeginCheckInput = false;
+                if (callback != null) callback.Invoke(inputInfo);
             }
         }
        

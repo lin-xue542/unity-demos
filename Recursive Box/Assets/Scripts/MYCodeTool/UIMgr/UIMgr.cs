@@ -38,7 +38,13 @@ public class UIMgr : SingletonBase<UIMgr>
     /// <summary>
     /// 主要用于里式替换原则 在字典中 用父类容器装载子类对象
     /// </summary>
-    private abstract class BasePanelInfo { }
+    private abstract class BasePanelInfo
+    {
+        /// <summary>
+        /// 登记的面板实例是否已被销毁（跨场景单例的"僵尸引用"：切场景会销毁面板，但字典里还留着引用）
+        /// </summary>
+        public abstract bool IsDestroyed { get; }
+    }
 
     /// <summary>
     /// 用于存储面板信息 和加载完成的回调函数的
@@ -49,6 +55,12 @@ public class UIMgr : SingletonBase<UIMgr>
         public T panel;
         public UnityAction<T> callBack;
         public bool isHide;
+
+        //ReferenceEquals 为 false 说明不是"还没加载"；再和 null 比较为 true = Unity 对象已销毁
+        public override bool IsDestroyed
+        {
+            get { return !ReferenceEquals(panel, null) && panel == null; }
+        }
 
         public PanelInfo(UnityAction<T> callBack)
         {
@@ -92,6 +104,17 @@ public class UIMgr : SingletonBase<UIMgr>
     }
 
     /// <summary>
+    /// 剔除已被销毁的面板登记：UIMgr 是跨场景单例，切场景会销毁面板实例，
+    /// 但字典里还留着旧场景的僵尸引用（C# 引用非空、Unity 对象已销毁）
+    /// </summary>
+    private void PruneDestroyedPanel(string panelName)
+    {
+        BasePanelInfo info;
+        if (panelDic.TryGetValue(panelName, out info) && info.IsDestroyed)
+            panelDic.Remove(panelName);
+    }
+
+    /// <summary>
     /// 显示面板：优先接管场景里已有的面板实例；找不到才走预制体加载
     /// </summary>
     /// <typeparam name="T">面板的类型</typeparam>
@@ -102,6 +125,8 @@ public class UIMgr : SingletonBase<UIMgr>
     {
         //获取面板名（预制体名必须和面板类名一致）
         string panelName = typeof(T).Name;
+        //先剔除场景卸载留下的僵尸登记：否则会被误判成"异步加载中"，面板再也显示不出来
+        PruneDestroyedPanel(panelName);
         //已登记过
         if (panelDic.ContainsKey(panelName))
         {
@@ -169,6 +194,7 @@ public class UIMgr : SingletonBase<UIMgr>
     public void HidePanel<T>(bool isDestory = false) where T : BasePanel
     {
         string panelName = typeof(T).Name;
+        PruneDestroyedPanel(panelName);
         if (!panelDic.ContainsKey(panelName)) return;
         PanelInfo<T> panelInfo = panelDic[panelName] as PanelInfo<T>;
         //正在加载中
@@ -196,6 +222,7 @@ public class UIMgr : SingletonBase<UIMgr>
     public void GetPanel<T>(UnityAction<T> callBack) where T : BasePanel
     {
         string panelName = typeof(T).Name;
+        PruneDestroyedPanel(panelName);
         if (!panelDic.ContainsKey(panelName)) return;
         PanelInfo<T> panelInfo = panelDic[panelName] as PanelInfo<T>;
         //正在加载中：等加载结束再回调

@@ -56,8 +56,12 @@ public class GameView : MonoBehaviour
 
     private void OnDestroy()
     {
-        MonoMgr.Instance.RemoveUpdateListener(UpdateDrive);
-        MonoMgr.Instance.RemoveLateUpdateListener(LateUpdateDrive);
+        //场景关闭时 MonoMgr 可能已先被销毁（Instance 返回 null）：判空后再注销，
+        //避免在关闭过程中触发单例重建（Unity 会报 "Some objects were not cleaned up when closing the scene"）
+        MonoMgr mono = MonoMgr.Instance;
+        if (mono == null) return;
+        mono.RemoveUpdateListener(UpdateDrive);
+        mono.RemoveLateUpdateListener(LateUpdateDrive);
     }
 
     /// <summary>

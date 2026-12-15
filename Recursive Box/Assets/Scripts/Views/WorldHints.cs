@@ -21,7 +21,9 @@ public class WorldHints : MonoBehaviour
 
     private void OnDestroy()
     {
-        MonoMgr.Instance.RemoveUpdateListener(UpdateDrive);
+        //场景关闭时 MonoMgr 可能已先被销毁：判空后再注销，避免关闭过程中触发单例重建
+        MonoMgr mono = MonoMgr.Instance;
+        if (mono != null) mono.RemoveUpdateListener(UpdateDrive);
     }
 
     private void UpdateDrive()
