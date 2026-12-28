@@ -55,8 +55,14 @@ public class GameManager : MonoBehaviour
     public Text finalScoreText;
     public Text gameOverTitleText;
     public Text targetScoreText;
+    public Text finalStarText;
+    public Text replayButtonText;
+    public Text toastText;
     public GameObject gameOverpanel;
     public GameObject gridPrefab;//棋盘底板
+
+    [Header("提示与洗牌")]
+    public float hintDelay = 8f;
 
     [Header("音效与特效")]
     public AudioClip swapAudio;
@@ -89,6 +95,15 @@ public class GameManager : MonoBehaviour
     //达到目标分后，等待棋盘结算完成再弹出胜利面板
     private bool pendingWin;
 
+    //关卡、提示与洗牌状态
+    private int currentLevelIndex;
+    private bool lastGameWon;
+    private float idleTime;
+    private Coroutine hintRoutine;
+    private GameObject hintObjA;
+    private GameObject hintObjB;
+    private Coroutine toastRoutine;
+
     private struct PendingSpecial
     {
         public int x;
@@ -103,6 +118,8 @@ public class GameManager : MonoBehaviour
     public bool IsGameOver { get { return gameOver; } }
     public bool IsGameStarted { get { return gameStarted; } }
     public float RemainTime { get { return remainTime; } }
+    public int CurrentLevelIndex { get { return currentLevelIndex; } }
+    public bool LastGameWon { get { return lastGameWon; } }
 
     public GameSweet GetSweet(int x, int y)
     {
@@ -123,6 +140,16 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
+        //读取当前关卡的配置
+        currentLevelIndex = GameProgress.SelectedLevelIndex;
+        LevelConfig levelCfg = GameProgress.GetLevel(currentLevelIndex);
+        if (levelCfg != null)
+        {
+            gameTime = levelCfg.timeLimit;
+            targetScore = levelCfg.targetScore;
+            barrierPositions = levelCfg.barriers;
+        }
+
         //字典实例化
         sweetPrefabDict = new Dictionary<SweetsType, GameObject>();
         for (int i = 0; i < sweetPrefabs.Length; i++)
@@ -153,8 +180,8 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        //创建初始饼干
-        if (barrierPositions != null && barrierPositions.Length > 0)
+        //创建初始饼干（关卡配置为空数组时表示本关没有饼干）
+        if (barrierPositions != null)
         {
             for (int i = 0; i < barrierPositions.Length; i++)
             {
@@ -165,20 +192,27 @@ public class GameManager : MonoBehaviour
                 CreateNewSweet(bx, by, SweetsType.BARRIER);
             }
         }
-        else
-        {
-            int bx = xColumn / 2;
-            int by = yRow - 1;
-            if (sweets[bx, by] != null) Destroy(sweets[bx, by].gameObject);
-            CreateNewSweet(bx, by, SweetsType.BARRIER);
-        }
 
         //UI初始状态
         if (gameOverpanel != null) gameOverpanel.SetActive(false);
         if (playerScoreText != null) playerScoreText.text = "0";
-        if (targetScoreText != null) targetScoreText.text = "目标 " + targetScore;
+        if (targetScoreText != null) targetScoreText.text = "第" + (currentLevelIndex + 1) + "关 · 目标 " + targetScore;
+        if (finalStarText != null) finalStarText.text = "";
+        if (replayButtonText != null) replayButtonText.text = "重玩";
+        if (toastText != null)
+        {
+            Color tc = toastText.color;
+            tc.a = 0f;
+            toastText.color = tc;
+        }
+        if (bgmSource != null)
+        {
+            bgmSource.mute = !GameSettings.MusicEnabled;
+        }
         currentScore = 0;
         playerScore = 0;
+        lastGameWon = false;
+        idleTime = 0f;
         UpdateTimeText();
 
         //初始填充
@@ -208,6 +242,7 @@ public class GameManager : MonoBehaviour
 
         UpdateTimeText();
         UpdateScoreAnimation();
+        UpdateIdleHint();
     }
 
     private void UpdateTimeText()
@@ -273,6 +308,7 @@ public class GameManager : MonoBehaviour
         {
             gameStarted = true;
             isBusy = false;
+            AfterBoardSettled(true);
         }
         else
         {
@@ -281,6 +317,10 @@ public class GameManager : MonoBehaviour
             {
                 pendingWin = false;
                 TriggerGameOver(true);
+            }
+            else
+            {
+                AfterBoardSettled(false);
             }
         }
     }
@@ -411,6 +451,7 @@ public class GameManager : MonoBehaviour
             if (s1Rainbow && s2Rainbow)
             {
                 rainbowHasTarget = false;
+                ShowToast("全屏清除！");
                 ClearWholeBoard();
             }
             else
@@ -419,8 +460,19 @@ public class GameManager : MonoBehaviour
                 GameSweet other = s1Rainbow ? sweet2 : sweet1;
                 if (other != null && other.ColorComponent1 != null)
                 {
+                    ColorSweet.ColorType targetColor = other.ColorComponent1.Color;
+                    if (IsStriped(other))
+                    {
+                        //彩虹糖+条纹糖：把该颜色普通糖果全部变成同方向条纹糖，再一起引爆
+                        ConvertColorToStripe(targetColor, other.Type);
+                        ShowToast("彩虹风暴！");
+                    }
+                    else
+                    {
+                        ShowToast("同色清除！");
+                    }
                     rainbowHasTarget = true;
-                    rainbowTargetColor = other.ColorComponent1.Color;
+                    rainbowTargetColor = targetColor;
                 }
                 else
                 {
@@ -434,6 +486,7 @@ public class GameManager : MonoBehaviour
         {
             //两条纹糖交换：直接同时引爆
             valid = true;
+            ShowToast("条纹风暴！");
             ClearSweet(sweet1.X, sweet1.Y);
             ClearSweet(sweet2.X, sweet2.Y);
         }
@@ -467,6 +520,7 @@ public class GameManager : MonoBehaviour
             pressedSweet = null;
             return;
         }
+        ResetIdleHint();
         pressedSweet = sweet;
     }
 
@@ -477,6 +531,7 @@ public class GameManager : MonoBehaviour
             enteredSweet = null;
             return;
         }
+        ResetIdleHint();
         enteredSweet = sweet;
     }
 
@@ -489,6 +544,7 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        ResetIdleHint();
         GameSweet from = pressedSweet;
         GameSweet to = enteredSweet;
         pressedSweet = null;
@@ -1011,6 +1067,19 @@ public class GameManager : MonoBehaviour
         if (gameOver) return;
         gameOver = true;
         pendingWin = false;
+        lastGameWon = win;
+        ClearHint();
+        if (toastRoutine != null)
+        {
+            StopCoroutine(toastRoutine);
+            toastRoutine = null;
+        }
+        if (toastText != null)
+        {
+            Color tc = toastText.color;
+            tc.a = 0f;
+            toastText.color = tc;
+        }
 
         if (bgmSource != null)
         {
@@ -1025,6 +1094,31 @@ public class GameManager : MonoBehaviour
         {
             gameOverTitleText.text = win ? "恭喜过关！" : "时间到了！游戏结束！";
         }
+
+        int stars = 0;
+        if (win)
+        {
+            stars = GameProgress.CompleteLevel(currentLevelIndex, playerScore);
+        }
+        if (finalStarText != null)
+        {
+            finalStarText.text = new string('★', stars) + new string('☆', 3 - stars);
+            finalStarText.color = win ? new Color(1f, 0.84f, 0.28f, 1f) : new Color(0.72f, 0.65f, 0.58f, 1f);
+        }
+
+        if (replayButtonText != null)
+        {
+            if (win)
+            {
+                bool hasNext = currentLevelIndex + 1 < GameProgress.LevelCount;
+                replayButtonText.text = hasNext ? "下一关" : "再玩一次";
+            }
+            else
+            {
+                replayButtonText.text = "重玩";
+            }
+        }
+
         if (timeText != null && !win)
         {
             timeText.text = "0";
@@ -1041,12 +1135,378 @@ public class GameManager : MonoBehaviour
 
     public void ReturnToMain()//返回主界面
     {
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
         SceneManager.LoadScene(0);
     }
 
-    public void Replay()//重玩
+    public void Replay()//重玩 / 胜利后进入下一关
     {
+        if (lastGameWon && currentLevelIndex + 1 < GameProgress.LevelCount)
+        {
+            GameProgress.SelectedLevelIndex = currentLevelIndex + 1;
+        }
+        else
+        {
+            GameProgress.SelectedLevelIndex = currentLevelIndex;
+        }
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
         SceneManager.LoadScene(1);
+    }
+    #endregion
+
+    //关卡辅助：有效步查找、提示、洗牌、提示消息
+    #region 关卡辅助
+    private bool IsColorSweet(GameSweet sweet, out ColorSweet.ColorType color)
+    {
+        color = ColorSweet.ColorType.ANY;
+        if (sweet == null || !sweet.CanColor() || sweet.ColorComponent1 == null) return false;
+        if (sweet.Type == SweetsType.EMPTY || sweet.Type == SweetsType.BARRIER || sweet.Type == SweetsType.RAINBOWCANDY) return false;
+        color = sweet.ColorComponent1.Color;
+        return true;
+    }
+
+    private bool HasRunInGrid(int[,] grid, int x, int y)
+    {
+        int c = grid[x, y];
+        if (c < 0) return false;
+
+        int count = 1;
+        for (int i = x - 1; i >= 0 && grid[i, y] == c; i--) count++;
+        for (int i = x + 1; i < xColumn && grid[i, y] == c; i++) count++;
+        if (count >= 3) return true;
+
+        count = 1;
+        for (int i = y - 1; i >= 0 && grid[x, i] == c; i--) count++;
+        for (int i = y + 1; i < yRow && grid[x, i] == c; i++) count++;
+        return count >= 3;
+    }
+
+    public bool FindValidMove(out int x1, out int y1, out int x2, out int y2)
+    {
+        x1 = y1 = x2 = y2 = -1;
+        if (sweets == null) return false;
+
+        int[,] grid = new int[xColumn, yRow];
+        for (int y = 0; y < yRow; y++)
+        {
+            for (int x = 0; x < xColumn; x++)
+            {
+                ColorSweet.ColorType c;
+                grid[x, y] = IsColorSweet(sweets[x, y], out c) ? (int)c : -1;
+            }
+        }
+
+        for (int y = 0; y < yRow; y++)
+        {
+            for (int x = 0; x < xColumn; x++)
+            {
+                for (int d = 0; d < 2; d++)
+                {
+                    int nx = x + (d == 0 ? 1 : 0);
+                    int ny = y + (d == 1 ? 1 : 0);
+                    if (nx >= xColumn || ny >= yRow) continue;
+                    GameSweet a = sweets[x, y];
+                    GameSweet b = sweets[nx, ny];
+                    if (a == null || b == null || !a.CanMove() || !b.CanMove()) continue;
+
+                    bool valid = false;
+                    if (a.Type == SweetsType.RAINBOWCANDY || b.Type == SweetsType.RAINBOWCANDY) valid = true;
+                    else if (IsStriped(a) && IsStriped(b)) valid = true;
+                    else
+                    {
+                        int tmp = grid[x, y];
+                        grid[x, y] = grid[nx, ny];
+                        grid[nx, ny] = tmp;
+                        valid = HasRunInGrid(grid, nx, ny) || HasRunInGrid(grid, x, y);
+                        tmp = grid[x, y];
+                        grid[x, y] = grid[nx, ny];
+                        grid[nx, ny] = tmp;
+                    }
+
+                    if (valid)
+                    {
+                        x1 = x; y1 = y; x2 = nx; y2 = ny;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private void UpdateIdleHint()
+    {
+        if (isBusy || gameOver || !gameStarted) return;
+        if (hintObjA != null) return;
+        idleTime += Time.deltaTime;
+        if (idleTime < hintDelay) return;
+
+        int x1, y1, x2, y2;
+        if (!FindValidMove(out x1, out y1, out x2, out y2)) return;
+        ShowHint(x1, y1, x2, y2);
+        idleTime = 0f;
+    }
+
+    private void ShowHint(int x1, int y1, int x2, int y2)
+    {
+        ClearHint();
+        if (ringEffectSprite == null) return;
+        hintObjA = CreateHintVisual(x1, y1);
+        hintObjB = CreateHintVisual(x2, y2);
+        hintRoutine = StartCoroutine(HintPulseRoutine());
+    }
+
+    private GameObject CreateHintVisual(int x, int y)
+    {
+        Vector3 pos = CorrectPosition(x, y);
+        GameObject go = new GameObject("HintFX");
+        go.transform.position = new Vector3(pos.x, pos.y, 0f);
+        SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = ringEffectSprite;
+        sr.sortingOrder = 17;
+        sr.color = new Color(1f, 0.95f, 0.65f, 0.45f);
+        go.transform.localScale = Vector3.one * 0.34f;
+        return go;
+    }
+
+    private IEnumerator HintPulseRoutine()
+    {
+        float t = 0f;
+        while (hintObjA != null || hintObjB != null)
+        {
+            t += Time.deltaTime;
+            float k = 0.5f + 0.5f * Mathf.Sin(t * 6f);
+            ApplyHintVisual(hintObjA, Mathf.Lerp(0.30f, 0.42f, k), Mathf.Lerp(0.35f, 0.85f, k));
+            ApplyHintVisual(hintObjB, Mathf.Lerp(0.30f, 0.42f, k), Mathf.Lerp(0.35f, 0.85f, k));
+            yield return null;
+        }
+        hintRoutine = null;
+    }
+
+    private void ApplyHintVisual(GameObject go, float scale, float alpha)
+    {
+        if (go == null) return;
+        go.transform.localScale = Vector3.one * scale;
+        SpriteRenderer sr = go.GetComponent<SpriteRenderer>();
+        if (sr != null)
+        {
+            Color c = sr.color;
+            c.a = alpha;
+            sr.color = c;
+        }
+    }
+
+    private void ClearHint()
+    {
+        if (hintRoutine != null)
+        {
+            StopCoroutine(hintRoutine);
+            hintRoutine = null;
+        }
+        if (hintObjA != null)
+        {
+            Destroy(hintObjA);
+            hintObjA = null;
+        }
+        if (hintObjB != null)
+        {
+            Destroy(hintObjB);
+            hintObjB = null;
+        }
+    }
+
+    private void ResetIdleHint()
+    {
+        idleTime = 0f;
+        ClearHint();
+    }
+
+    private void AfterBoardSettled(bool isInitial)
+    {
+        if (gameOver) return;
+
+        int x1, y1, x2, y2;
+        if (!FindValidMove(out x1, out y1, out x2, out y2))
+        {
+            ShuffleBoard();
+            ShowToast("没有可用步数，重新洗牌！", 1.4f);
+        }
+
+        if (isInitial)
+        {
+            ShowToast("第 " + (currentLevelIndex + 1) + " 关 · 目标 " + targetScore + " 分", 1.5f);
+        }
+        idleTime = 0f;
+        ClearHint();
+    }
+
+    private bool CreatesImmediateRun(int[,] grid, int x, int y, int color)
+    {
+        if (x >= 2 && grid[x - 1, y] == color && grid[x - 2, y] == color) return true;
+        if (y >= 2 && grid[x, y - 1] == color && grid[x, y - 2] == color) return true;
+        return false;
+    }
+
+    private bool HasValidMoveOnGrid(int[,] grid)
+    {
+        for (int y = 0; y < yRow; y++)
+        {
+            for (int x = 0; x < xColumn; x++)
+            {
+                for (int d = 0; d < 2; d++)
+                {
+                    int nx = x + (d == 0 ? 1 : 0);
+                    int ny = y + (d == 1 ? 1 : 0);
+                    if (nx >= xColumn || ny >= yRow) continue;
+                    GameSweet a = sweets[x, y];
+                    GameSweet b = sweets[nx, ny];
+                    if (a == null || b == null || !a.CanMove() || !b.CanMove()) continue;
+                    if (a.Type == SweetsType.RAINBOWCANDY || b.Type == SweetsType.RAINBOWCANDY) return true;
+                    if (IsStriped(a) && IsStriped(b)) return true;
+                    if (grid[x, y] < 0 || grid[nx, ny] < 0) continue;
+
+                    int tmp = grid[x, y];
+                    grid[x, y] = grid[nx, ny];
+                    grid[nx, ny] = tmp;
+                    bool valid = HasRunInGrid(grid, nx, ny) || HasRunInGrid(grid, x, y);
+                    tmp = grid[x, y];
+                    grid[x, y] = grid[nx, ny];
+                    grid[nx, ny] = tmp;
+                    if (valid) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void ShuffleBoard()
+    {
+        ClearHint();
+        List<GameSweet> colored = new List<GameSweet>();
+        for (int y = 0; y < yRow; y++)
+            for (int x = 0; x < xColumn; x++)
+            {
+                GameSweet s = sweets[x, y];
+                if (s != null && s.CanMove() && s.CanColor() && s.ColorComponent1 != null && s.Type != SweetsType.RAINBOWCANDY)
+                    colored.Add(s);
+            }
+        if (colored.Count == 0) return;
+
+        int numColors = Mathf.Max(1, colored[0].ColorComponent1.NUMColors);
+        int[,] generated = null;
+        for (int attempt = 0; attempt < 60 && generated == null; attempt++)
+        {
+            int[,] candidate = new int[xColumn, yRow];
+            for (int y = 0; y < yRow; y++)
+                for (int x = 0; x < xColumn; x++)
+                    candidate[x, y] = -1;
+
+            for (int y = 0; y < yRow; y++)
+            {
+                for (int x = 0; x < xColumn; x++)
+                {
+                    GameSweet s = sweets[x, y];
+                    if (!(s != null && s.CanMove() && s.CanColor() && s.ColorComponent1 != null && s.Type != SweetsType.RAINBOWCANDY))
+                        continue;
+
+                    List<int> options = new List<int>();
+                    for (int c = 0; c < numColors; c++) options.Add(c);
+                    for (int i = 0; i < options.Count; i++)
+                    {
+                        int j = Random.Range(i, options.Count);
+                        int tmp = options[i];
+                        options[i] = options[j];
+                        options[j] = tmp;
+                    }
+                    int chosen = options[0];
+                    for (int i = 0; i < options.Count; i++)
+                    {
+                        if (!CreatesImmediateRun(candidate, x, y, options[i]))
+                        {
+                            chosen = options[i];
+                            break;
+                        }
+                    }
+                    candidate[x, y] = chosen;
+                }
+            }
+
+            if (HasValidMoveOnGrid(candidate)) generated = candidate;
+        }
+
+        if (generated == null) return;
+
+        for (int y = 0; y < yRow; y++)
+        {
+            for (int x = 0; x < xColumn; x++)
+            {
+                if (generated[x, y] < 0) continue;
+                GameSweet s = sweets[x, y];
+                if (s != null && s.CanColor() && s.ColorComponent1 != null)
+                {
+                    s.ColorComponent1.SetColor((ColorSweet.ColorType)generated[x, y]);
+                }
+            }
+        }
+
+        PlaySound(specialCreateAudio, Vector3.zero, 0.5f);
+        SpawnRingEffect(Vector3.zero, new Color(1f, 0.95f, 0.7f), 0.6f, 1.4f);
+        idleTime = 0f;
+    }
+
+    private void ConvertColorToStripe(ColorSweet.ColorType color, SweetsType stripeType)
+    {
+        for (int y = 0; y < yRow; y++)
+        {
+            for (int x = 0; x < xColumn; x++)
+            {
+                GameSweet s = sweets[x, y];
+                if (s == null || s.Type != SweetsType.NORMAL || !s.CanColor() || s.ColorComponent1 == null) continue;
+                if (s.ColorComponent1.Color != color) continue;
+
+                Destroy(s.gameObject);
+                GameSweet created = CreateNewSweet(x, y, stripeType);
+                if (created != null && created.ColorComponent1 != null)
+                {
+                    created.ColorComponent1.SetColor(color);
+                }
+            }
+        }
+    }
+
+    private void ShowToast(string message, float duration = 1.4f)
+    {
+        if (toastText == null) return;
+        if (toastRoutine != null)
+        {
+            StopCoroutine(toastRoutine);
+            toastRoutine = null;
+        }
+        toastRoutine = StartCoroutine(ToastRoutine(message, duration));
+    }
+
+    private IEnumerator ToastRoutine(string message, float duration)
+    {
+        toastText.text = message;
+        Color c = toastText.color;
+        c.a = 1f;
+        toastText.color = c;
+        yield return new WaitForSeconds(duration);
+
+        float t = 0f;
+        float fade = 0.35f;
+        while (t < fade)
+        {
+            t += Time.deltaTime;
+            c.a = 1f - Mathf.Clamp01(t / fade);
+            toastText.color = c;
+            yield return null;
+        }
+        c.a = 0f;
+        toastText.color = c;
+        toastRoutine = null;
     }
     #endregion
 
@@ -1054,7 +1514,7 @@ public class GameManager : MonoBehaviour
     #region 音效与特效
     private void PlaySound(AudioClip clip, Vector3 position, float volume)
     {
-        if (clip != null) AudioSource.PlayClipAtPoint(clip, position, volume);
+        if (clip != null && GameSettings.SfxEnabled) AudioSource.PlayClipAtPoint(clip, position, volume);
     }
 
     private Color GetEffectColor(ColorSweet.ColorType type)

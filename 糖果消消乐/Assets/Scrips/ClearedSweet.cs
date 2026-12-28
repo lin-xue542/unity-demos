@@ -20,7 +20,7 @@ public class ClearedSweet : MonoBehaviour
     private IEnumerator ClearCoroutine()
     {
         Animator animator = GetComponent<Animator>();
-        if (destoryAudio != null)
+        if (destoryAudio != null && GameSettings.SfxEnabled)
         {
             AudioSource.PlayClipAtPoint(destoryAudio, transform.position, 0.3f);
         }
